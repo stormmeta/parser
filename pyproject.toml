@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stormmeta-parser"
+version = "0.1.0"
+description = "Heroes of the Storm replay parser"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "mpyq>=0.2.5",
+]
+
+# heroprotocol is vendored and installed separately:
+#   pip install -e vendor/heroprotocol
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7",
+]
+
+[project.scripts]
+stormmeta-parse = "stormmeta_parser.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["stormmeta_parser*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
