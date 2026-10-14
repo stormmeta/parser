@@ -1,6 +1,5 @@
 """Replay fixtures compared with tests/fixtures/results.json."""
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -44,8 +43,14 @@ def test_game_mode_table():
     assert mode_is_confirmed("Custom/unknown", None) is False
 
 
-def test_fingerprint_sorts_toon_ids_as_strings():
-    assert fingerprint_from_values([2, 10], 7) == hashlib.md5(b"10,2|7").hexdigest()
+def test_fingerprint_heroes_profile_guid():
+    assert fingerprint_from_values([20, 1], 7) == "aa534e4e-0208-bc47-31d0-eb4e7aeb07a0"
+
+
+def test_fingerprint_sorts_toon_ids_as_integers():
+    # 2 then 10 ("2107"). String order would hash "1027" instead.
+    assert fingerprint_from_values([10, 2], 7) == "ecf38591-1c50-4c67-7c78-8464a36e7fb3"
+    assert fingerprint_from_values([2, 10], 7) == "ecf38591-1c50-4c67-7c78-8464a36e7fb3"
 
 
 @pytest.mark.parametrize("expected", REPLAY_CASES, ids=_case_id)
