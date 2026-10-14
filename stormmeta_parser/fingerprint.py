@@ -5,15 +5,40 @@ import hashlib
 from ._archive import ReplaySource
 
 
-def fingerprint_from_values(toon_ids, random_value):
-    """MD5 hex of sorted toon ids joined with the lobby random value.
+# .NET Guid layout: little-endian Data1/Data2/Data3, then Data4 in stored order.
+_GUID_BYTE_INDEXES = (
+    (3, 2, 1, 0),
+    (5, 4),
+    (7, 6),
+    (8, 9),
+    (10, 11, 12, 13, 14, 15),
+)
 
-    The payload is ``",".join(sorted(str(i) for i in toon_ids)) + "|" + str(random_value)``.
-    Ids are sorted as strings, matching the reference extractor.
+
+def fingerprint_from_values(toon_ids, random_value):
+    """Heroes Profile fingerprint as a lowercase .NET GUID.
+
+    Toon ids are sorted as integers, ascending. Their decimal strings are
+    concatenated with no separator, then ``str(random_value)`` is appended
+    with no separator. Those UTF-8 bytes are MD5-hashed. The digest is
+    written ``8-4-4-4-12`` from bytes ``[3,2,1,0]-[5,4]-[7,6]-[8,9]-[10..15]``.
     """
-    joined = ",".join(sorted(str(toon_id) for toon_id in toon_ids))
-    payload = "%s|%s" % (joined, random_value)
-    return hashlib.md5(payload.encode()).hexdigest()
+    ordered = sorted(int(toon_id) for toon_id in toon_ids)
+    payload = "".join(str(toon_id) for toon_id in ordered) + str(random_value)
+    return _md5_dotnet_guid(payload.encode("utf-8"))
+
+
+def _md5_dotnet_guid(data):
+    digest = hashlib.md5(data).digest()
+    ordered = bytes(digest[index] for group in _GUID_BYTE_INDEXES for index in group)
+    hexed = ordered.hex()
+    return "%s-%s-%s-%s-%s" % (
+        hexed[0:8],
+        hexed[8:12],
+        hexed[12:16],
+        hexed[16:20],
+        hexed[20:32],
+    )
 
 
 def _player_toon_ids(details):

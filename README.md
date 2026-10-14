@@ -35,7 +35,7 @@ stormmeta-parse tests/fixtures/replays/096b2f244a96c5a5001fcc8e47a973361804d98ac
 ```
 
 ```json
-{"file": "096b2f244a96c5a5001fcc8e47a973361804d98ace3a1d740ea0e7656dd08787.stormreplay", "fingerprint": "0333e0fb1cd2d0024b5bb3653e97e054"}
+{"file": "096b2f244a96c5a5001fcc8e47a973361804d98ace3a1d740ea0e7656dd08787.stormreplay", "fingerprint": "a33ef2ae-7fa3-3a02-9ac5-e04ba0494a1c"}
 ```
 
 `--pretty` on that Storm League replay (10 players; the first is shown here):
@@ -43,7 +43,7 @@ stormmeta-parse tests/fixtures/replays/096b2f244a96c5a5001fcc8e47a973361804d98ac
 ```json
 {
   "file": "096b2f244a96c5a5001fcc8e47a973361804d98ace3a1d740ea0e7656dd08787.stormreplay",
-  "fingerprint": "0333e0fb1cd2d0024b5bb3653e97e054",
+  "fingerprint": "a33ef2ae-7fa3-3a02-9ac5-e04ba0494a1c",
   "map": "Battlefield of Eternity",
   "date_utc": "2026-09-17T00:37:48.667362Z",
   "build": 98025,
@@ -126,13 +126,13 @@ digest = fingerprint("replay.stormreplay")
 
 ## Fingerprint
 
-The fingerprint is the MD5 hex digest of:
+The fingerprint matches the Heroes Profile uploader. It is a lowercase .NET GUID, `8-4-4-4-12` with dashes.
 
-```text
-",".join(sorted(str(toon_id) for each player)) + "|" + str(m_randomValue)
-```
+Toon ids are sorted as integers, ascending. Their decimal strings are concatenated with no separator, and `str(m_randomValue)` is appended with no separator. The MD5 of those UTF-8 bytes is formatted from digest bytes `[3,2,1,0]-[5,4]-[7,6]-[8,9]-[10..15]`.
 
-Toon ids are sorted as strings. `m_randomValue` comes from initdata. `fingerprint(path)` reads the replay header, `replay.details`, and `replay.initData` only. `fingerprint_from_values(toon_ids, random_value)` hashes those values directly.
+Toon ids `[20, 1]` and random value `7` produce `aa534e4e-0208-bc47-31d0-eb4e7aeb07a0`.
+
+`m_randomValue` comes from initdata. `fingerprint(path)` reads the replay header, `replay.details`, and `replay.initData` only. `fingerprint_from_values(toon_ids, random_value)` hashes those values directly.
 
 ## Testing
 
