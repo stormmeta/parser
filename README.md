@@ -68,9 +68,9 @@ stormmeta-parse tests/fixtures/replays/096b2f244a96c5a5001fcc8e47a973361804d98ac
         "region": 1,
         "program": "Hero",
         "realm": 1,
-        "id": 10317436
+        "id": 1234567
       },
-      "handle": "1-Hero-1-10317436",
+      "handle": "1-Hero-1-1234567",
       "stats": {
         "Takedowns": 8,
         "Deaths": 2,
