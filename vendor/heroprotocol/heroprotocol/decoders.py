@@ -60,14 +60,27 @@ class BitPackedBuffer:
         return data
 
     def read_bits(self, bits):
+        # Tracker events are byte-aligned and read one byte at a time. That
+        # path is most of a scoreboard parse, so take the byte directly.
+        if bits == 8 and self._nextbits == 0:
+            used = self._used
+            data = self._data
+            if used >= len(data):
+                raise TruncatedError(self)
+            self._used = used + 1
+            byte = data[used]
+            return byte if isinstance(byte, int) else six.byte2int(byte)
         result = 0
         resultbits = 0
         while resultbits != bits:
             if self._nextbits == 0:
-                if self.done():
+                used = self._used
+                data = self._data
+                if used >= len(data):
                     raise TruncatedError(self)
-                self._next = six.byte2int([self._data[self._used]])
-                self._used += 1
+                byte = data[used]
+                self._next = byte if isinstance(byte, int) else six.byte2int(byte)
+                self._used = used + 1
                 self._nextbits = 8
             copybits = min(bits - resultbits, self._nextbits)
             copy = self._next & ((1 << copybits) - 1)
@@ -165,6 +178,67 @@ class BitPackedDecoder:
             else:
                 result[field[0]] = self.instance(field[1])
         return result
+
+    def skip_instance(self, typeid):
+        """Advance past one value without building Python objects.
+
+        Game-event streams are bit packed, so an unused event still has to be
+        walked. Skipping the allocations is the cheap path for event types the
+        caller will not keep.
+        """
+
+        if typeid >= len(self._typeinfos):
+            raise CorruptedError(self)
+        typeinfo = self._typeinfos[typeid]
+        method = getattr(self, '_skip' + typeinfo[0], None)
+        if method is None:
+            raise CorruptedError(self)
+        method(*typeinfo[1])
+
+    def _skip_array(self, bounds, typeid):
+        length = self._int(bounds)
+        for _ in range(length):
+            self.skip_instance(typeid)
+
+    def _skip_bitarray(self, bounds):
+        length = self._int(bounds)
+        self._buffer.read_bits(length)
+
+    def _skip_blob(self, bounds):
+        length = self._int(bounds)
+        self._buffer.read_aligned_bytes(length)
+
+    def _skip_bool(self):
+        self._int((0, 1))
+
+    def _skip_choice(self, bounds, fields):
+        tag = self._int(bounds)
+        if tag not in fields:
+            raise CorruptedError(self)
+        self.skip_instance(fields[tag][1])
+
+    def _skip_fourcc(self):
+        self._buffer.read_bits(32)
+
+    def _skip_int(self, bounds):
+        self._buffer.read_bits(bounds[1])
+
+    def _skip_null(self):
+        return None
+
+    def _skip_optional(self, typeid):
+        if self._bool():
+            self.skip_instance(typeid)
+
+    def _skip_real32(self):
+        self._buffer.read_unaligned_bytes(4)
+
+    def _skip_real64(self):
+        self._buffer.read_unaligned_bytes(8)
+
+    def _skip_struct(self, fields):
+        for field in fields:
+            self.skip_instance(field[1])
 
 
 class VersionedDecoder:

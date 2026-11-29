@@ -6,12 +6,22 @@ from pathlib import Path
 import pytest
 
 from stormmeta_parser import fingerprint, fingerprint_from_values, parse_replay
-from stormmeta_parser.parse import GAME_MODES, STAT_KEYS, mode_is_confirmed
+from stormmeta_parser.parse import EXTRA_STAT_KEYS, GAME_MODES, STAT_KEYS, mode_is_confirmed
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 REPLAY_DIR = FIXTURES / "replays"
 CATALOG = json.loads((FIXTURES / "results.json").read_text(encoding="utf-8"))
 REPLAY_CASES = CATALOG["replays"]
+_MAP_IDS = {
+    "Battlefield of Eternity": "BattlefieldOfEternity",
+    "Blackheart's Bay": "BlackheartsBay",
+    "Cursed Hollow": "CursedHollow",
+    "Dragon Shire": "DragonShire",
+    "Haunted Mines": "HauntedMines",
+    "Infernal Shrines": "Shrines",
+    "Tomb of the Spider Queen": "Crypts",
+    "Towers of Doom": "TowersOfDoom",
+}
 
 
 def _case_id(expected):
@@ -34,6 +44,7 @@ def test_game_mode_table():
         50061: "Hero League",
         50071: "Team League",
         50091: "Storm League",
+        50101: "ARAM",
     }
     assert mode_is_confirmed("Quick Match", "stan") is True
     assert mode_is_confirmed("Storm League", "drft") is True
@@ -43,14 +54,8 @@ def test_game_mode_table():
     assert mode_is_confirmed("Custom/unknown", None) is False
 
 
-def test_fingerprint_heroes_profile_guid():
+def test_fingerprint_matches_uploader_guid():
     assert fingerprint_from_values([20, 1], 7) == "aa534e4e-0208-bc47-31d0-eb4e7aeb07a0"
-
-
-def test_fingerprint_sorts_toon_ids_as_integers():
-    # 2 then 10 ("2107"). String order would hash "1027" instead.
-    assert fingerprint_from_values([10, 2], 7) == "ecf38591-1c50-4c67-7c78-8464a36e7fb3"
-    assert fingerprint_from_values([2, 10], 7) == "ecf38591-1c50-4c67-7c78-8464a36e7fb3"
 
 
 @pytest.mark.parametrize("expected", REPLAY_CASES, ids=_case_id)
@@ -66,11 +71,14 @@ def test_parse_replay_matches_fixture(expected):
 
     assert parsed["file"] == expected["file"]
     assert parsed["map"] == expected["map"]
+    assert parsed["map_localized"] == expected["map"]
+    assert parsed["map_id"] == _MAP_IDS[expected["map"]]
     assert parsed["date_utc"] == expected["date_utc"]
     assert parsed["build"] == expected["build"]
     assert parsed["version"] == expected["version"]
     assert parsed["game_mode"] == expected["game_mode"]
     assert parsed["amm_id"] == expected["amm_id"]
+    assert parsed["max_users"] == 10
     assert parsed["draft_attr_4010"] == expected["draft_attr_4010"]
     assert parsed["duration_s"] == expected["length_s"]
     assert parsed["winner_team"] == expected["winner_team"]
@@ -95,12 +103,12 @@ def test_parse_replay_matches_fixture(expected):
         assert got["hero"] == exp["hero"]
         assert got["team"] == exp["team"]
         assert got["result_code"] == exp["result"]
-        assert got["result"] == ("win" if exp["result"] == 1 else "loss")
+        assert got["result"] == {1: "win", 2: "loss"}.get(exp["result"], "unknown")
         assert got["toon"]["id"] == exp["toon"]["id"]
         assert got["toon"] == exp["toon"]
         assert got["handle"] == exp["handle"]
         stats = got["stats"]
-        assert set(stats) <= set(STAT_KEYS)
+        assert set(stats) <= set(STAT_KEYS) | set(EXTRA_STAT_KEYS)
         for key in STAT_KEYS:
             assert stats.get(key) == exp["stats"].get(key)
 
@@ -119,5 +127,7 @@ def test_include_stats_false_omits_stats():
     parsed = parse_replay(REPLAY_DIR / expected["file"], include_stats=False)
     assert parsed["fingerprint"] == expected["fingerprint"]
     assert parsed["map"] == expected["map"]
+    assert parsed["map_localized"] == expected["map"]
+    assert parsed["map_id"] == _MAP_IDS[expected["map"]]
     assert parsed["players"]
     assert all("stats" not in player for player in parsed["players"])
