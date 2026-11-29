@@ -1,0 +1,791 @@
+{
+  "source": "HeroesToolChest/heroes-data2 gamestrings_mapdata 2.55.16.97039",
+  "maps": [
+    {
+      "name": "Alterac Pass",
+      "id": "AlteracPass",
+      "tokens": [
+        "AlteracPass"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Alteracpass",
+        "enUS": "Alterac Pass",
+        "esES": "Cañón de Alterac",
+        "esMX": "Paso de Alterac",
+        "frFR": "La passe d’Alterac",
+        "itIT": "Passo d'Alterac",
+        "koKR": "알터랙 고개",
+        "plPL": "Przełęcz Alterak",
+        "ptBR": "Garganta de Alterac",
+        "ruRU": "Альтеракский перевал",
+        "zhCN": "奥特兰克战道",
+        "zhTW": "奧特蘭克隘口"
+      }
+    },
+    {
+      "name": "Battlefield of Eternity",
+      "id": "BattlefieldOfEternity",
+      "tokens": [
+        "BattlefieldOfEternity",
+        "BoE"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Schlachtfeld der Ewigkeit",
+        "enUS": "Battlefield of Eternity",
+        "esES": "Campos de Batalla de la Eternidad",
+        "esMX": "Campo de batalla de la Eternidad",
+        "frFR": "Les champs de l’éternité",
+        "itIT": "Campi di Battaglia Eterni",
+        "koKR": "영원의 전쟁터",
+        "plPL": "Pole Bitewne Wieczności",
+        "ptBR": "Campo de Batalha da Eternidade",
+        "ruRU": "Вечная битва",
+        "zhCN": "永恒战场",
+        "zhTW": "永恆戰場"
+      }
+    },
+    {
+      "name": "Blackheart's Bay",
+      "id": "BlackheartsBay",
+      "tokens": [
+        "BlackheartsBay",
+        "BlackHeartsBay"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Schwarzherzbucht",
+        "enUS": "Blackheart's Bay",
+        "esES": "Bahía de Almanegra",
+        "esMX": "Bahía de Almanegra",
+        "frFR": "La baie de Cœur-Noir",
+        "itIT": "Baia di Cuornero",
+        "koKR": "블랙하트 항만",
+        "plPL": "Zatoka Czarnosercego",
+        "ptBR": "Baía do Coração Negro",
+        "ruRU": "Бухта Черносерда",
+        "zhCN": "黑心湾",
+        "zhTW": "黑心灣"
+      }
+    },
+    {
+      "name": "Blackheart's Revenge",
+      "id": "DockEscort",
+      "tokens": [
+        "DockEscort",
+        "BlackHeartsSimple"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Schwarzherz' Rache",
+        "enUS": "Blackheart's Revenge",
+        "esES": "Venganza de Almanegra",
+        "esMX": "La venganza de Almanegra",
+        "frFR": "La Vengeance de Cœur-Noir",
+        "itIT": "Vendetta di Cuornero",
+        "koKR": "블랙하트의 복수",
+        "plPL": "Zemsta Czarnosercego",
+        "ptBR": "Vingança do Coração Negro",
+        "ruRU": "Месть Черносерда",
+        "zhCN": "黑心的复仇",
+        "zhTW": "黑心船長的復仇"
+      }
+    },
+    {
+      "name": "Braxis Holdout",
+      "id": "BraxisHoldout",
+      "tokens": [
+        "BraxisHoldout"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Endstation Braxis",
+        "enUS": "Braxis Holdout",
+        "esES": "Resistencia en Braxis",
+        "esMX": "Resistencia en Braxis",
+        "frFR": "Le laboratoire de Braxis",
+        "itIT": "Distaccamento di Braxis",
+        "koKR": "브락시스 항전",
+        "plPL": "Placówka na Braxis",
+        "ptBR": "Resistência de Braxis",
+        "ruRU": "Бойня на Браксисе",
+        "zhCN": "布莱克西斯禁区",
+        "zhTW": "布萊西斯實驗所"
+      }
+    },
+    {
+      "name": "Braxis Outpost",
+      "id": "BraxisOutpost",
+      "tokens": [
+        "BraxisOutpost"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Außenposten Braxis",
+        "enUS": "Braxis Outpost",
+        "esES": "Avanzada de Braxis",
+        "esMX": "Puesto de avanzada de Braxis",
+        "frFR": "L’avant-poste de Braxis",
+        "itIT": "Avamposto di Braxis",
+        "koKR": "브락시스 전초기지",
+        "plPL": "Posterunek na Braxis",
+        "ptBR": "Posto Avançado Braxis",
+        "ruRU": "Аванпост на Браксисе",
+        "zhCN": "布莱克西斯前哨",
+        "zhTW": "布萊西斯哨站"
+      }
+    },
+    {
+      "name": "Checkpoint: Hanamura",
+      "id": "HanamuraPayloadPush",
+      "tokens": [
+        "HanamuraPayloadPush"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Checkpoint: Hanamura",
+        "enUS": "Checkpoint: Hanamura",
+        "esES": "Punto de control: Hanamura",
+        "esMX": "Punto de control: Hanamura",
+        "frFR": "Point de contrôle : Hanamura",
+        "itIT": "Checkpoint: Hanamura",
+        "koKR": "경유지: 하나무라",
+        "plPL": "Punkt Kontrolny: Hanamura",
+        "ptBR": "Ponto de Controle: Hanamura",
+        "ruRU": "Контрольная точка: Ханамура",
+        "zhCN": "检查点：花村",
+        "zhTW": "激戰花村"
+      }
+    },
+    {
+      "name": "Cursed Hollow",
+      "id": "CursedHollow",
+      "tokens": [
+        "CursedHollow"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Verfluchtes Tal",
+        "enUS": "Cursed Hollow",
+        "esES": "Cuenca Maldita",
+        "esMX": "Hondonada maldita",
+        "frFR": "Le val maudit",
+        "itIT": "Valle Maledetta",
+        "koKR": "저주받은 골짜기",
+        "plPL": "Przeklęta Kotlina",
+        "ptBR": "Clareira Maldita",
+        "ruRU": "Проклятая лощина",
+        "zhCN": "诅咒谷",
+        "zhTW": "詛咒谷地"
+      }
+    },
+    {
+      "name": "Deadman's Stand",
+      "id": "DMSN",
+      "tokens": [
+        "DeadmansHoldout",
+        "DMSN"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Verteidigung von Deadman's Port",
+        "enUS": "Deadman's Stand",
+        "esES": "Fortín del Muerto",
+        "esMX": "Fortín del muerto",
+        "frFR": "Le baroud du mort",
+        "itIT": "Resistenza a Deadman's Port",
+        "koKR": "망자의 싸움터",
+        "plPL": "Bastion Umarlaka",
+        "ptBR": "Resistência do Morto",
+        "ruRU": "Мертвецкий рубеж",
+        "zhCN": "亡者卫城",
+        "zhTW": "死守亡人港"
+      }
+    },
+    {
+      "name": "Deadman's Stand (Heroic)",
+      "id": "DMSH",
+      "tokens": [
+        "DeadmansHoldout",
+        "DMSH"
+      ],
+      "primary": false,
+      "names": {
+        "deDE": "Verteidigung von Deadman's Port (Heroisch)",
+        "enUS": "Deadman's Stand (Heroic)",
+        "esES": "Fortín del Muerto (heroico)",
+        "esMX": "Fortín del muerto (Heroico)",
+        "frFR": "Le baroud du mort (héroïque)",
+        "itIT": "Resistenza a Deadman's Port (Eroica)",
+        "koKR": "망자의 싸움터 (영웅 난이도)",
+        "plPL": "Heroiczny Bastion Umarlaka",
+        "ptBR": "Resistência do Morto (Heroica)",
+        "ruRU": "Героический «Мертвецкий рубеж»",
+        "zhCN": "亡者卫城 (英雄)",
+        "zhTW": "死守亡人港（英雄模式）"
+      }
+    },
+    {
+      "name": "Dragon Shire",
+      "id": "DragonShire",
+      "tokens": [
+        "DragonShire"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Drachengärten",
+        "enUS": "Dragon Shire",
+        "esES": "Condado del Dragón",
+        "esMX": "Comarca del dragón",
+        "frFR": "Le comté du dragon",
+        "itIT": "Contea del Drago",
+        "koKR": "용의 둥지",
+        "plPL": "Smocze Włości",
+        "ptBR": "Condado do Dragão",
+        "ruRU": "Драконий край",
+        "zhCN": "巨龙镇",
+        "zhTW": "巨龍郡"
+      }
+    },
+    {
+      "name": "Escape From Braxis",
+      "id": "EFB",
+      "tokens": [
+        "EFB"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Flucht von Braxis",
+        "enUS": "Escape From Braxis",
+        "esES": "Fuga de Braxis",
+        "esMX": "Escape de Braxis",
+        "frFR": "La fuite de Braxis",
+        "itIT": "Fuga da Braxis",
+        "koKR": "브락시스 탈출",
+        "plPL": "Ucieczka z Braxis",
+        "ptBR": "Fuga de Braxis",
+        "ruRU": "Побег с Браксиса",
+        "zhCN": "逃离布莱克西斯",
+        "zhTW": "逃離布萊西斯"
+      }
+    },
+    {
+      "name": "Escape From Braxis (Heroic)",
+      "id": "EFBH",
+      "tokens": [
+        "EFBH"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Flucht von Braxis (Heroisch)",
+        "enUS": "Escape From Braxis (Heroic)",
+        "esES": "Fuga de Braxis (heroico)",
+        "esMX": "Escape de Braxis (Heroico)",
+        "frFR": "La fuite de Braxis (héroïque)",
+        "itIT": "Fuga Da Braxis (Eroica)",
+        "koKR": "브락시스 탈출 (영웅 난이도)",
+        "plPL": "Heroiczna Ucieczka z Braxis",
+        "ptBR": "Fuga de Braxis (Heroico)",
+        "ruRU": "Героический побег с Браксиса",
+        "zhCN": "逃离布莱克西斯（英雄难度）",
+        "zhTW": "逃離布萊西斯（英雄模式）"
+      }
+    },
+    {
+      "name": "Garden Arena",
+      "id": "ArenaModeGardenTerror",
+      "tokens": [
+        "ArenaModeGardenTerror",
+        "GardenSimple"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Gartenarena",
+        "enUS": "Garden Arena",
+        "esES": "¡Enzarzados!",
+        "esMX": "Arena del Jardín",
+        "frFR": "L’arène des jardins",
+        "itIT": "Arena: Giardini",
+        "koKR": "정원 투기장",
+        "plPL": "Arena Ogrodowa",
+        "ptBR": "Arena do Jardim",
+        "ruRU": "Арена Сада ужасов",
+        "zhCN": "花园竞技场",
+        "zhTW": "花園競技場"
+      }
+    },
+    {
+      "name": "Garden of Terror",
+      "id": "GardenOfTerror",
+      "tokens": [
+        "HauntedWoods",
+        "GardenOfTerror"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Garten der Ängste",
+        "enUS": "Garden of Terror",
+        "esES": "Jardín del Terror",
+        "esMX": "Jardín del terror",
+        "frFR": "Les jardins de terreur",
+        "itIT": "Giardino del Terrore",
+        "koKR": "공포의 정원",
+        "plPL": "Ogród Grozy",
+        "ptBR": "Jardim do Terror",
+        "ruRU": "Сад ужасов",
+        "zhCN": "恐魔园",
+        "zhTW": "恐怖花園"
+      }
+    },
+    {
+      "name": "Garden of Terror Classic",
+      "id": "GardenOfTerror2",
+      "tokens": [
+        "HauntedWoods",
+        "GardenOfTerror2"
+      ],
+      "primary": false,
+      "names": {
+        "deDE": "Garden of Terror Classic",
+        "enUS": "Garden of Terror Classic",
+        "esES": "Garden of Terror Classic",
+        "esMX": "Garden of Terror Classic",
+        "frFR": "Garden of Terror Classic",
+        "itIT": "Garden of Terror Classic",
+        "koKR": "Garden of Terror Classic",
+        "plPL": "Garden of Terror Classic",
+        "ptBR": "Garden of Terror Classic",
+        "ruRU": "Garden of Terror Classic",
+        "zhCN": "Garden of Terror Classic",
+        "zhTW": "Garden of Terror Classic"
+      }
+    },
+    {
+      "name": "Hanamura Temple",
+      "id": "Hanamura",
+      "tokens": [
+        "Hanamura"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Tempel von Hanamura",
+        "enUS": "Hanamura Temple",
+        "esES": "Templo de Hanamura",
+        "esMX": "Templo de Hanamura",
+        "frFR": "Le temple d’Hanamura",
+        "itIT": "Tempio di Hanamura",
+        "koKR": "하나무라 사원",
+        "plPL": "Świątynia w Hanamurze",
+        "ptBR": "Templo de Hanamura",
+        "ruRU": "Храм Ханамуры",
+        "zhCN": "花村寺",
+        "zhTW": "花村神殿"
+      }
+    },
+    {
+      "name": "Haunted Mines",
+      "id": "HauntedMines",
+      "tokens": [
+        "HauntedMines"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Geisterminen",
+        "enUS": "Haunted Mines",
+        "esES": "Minas Encantadas",
+        "esMX": "Minas embrujadas",
+        "frFR": "La mine hantée",
+        "itIT": "Miniere Infestate",
+        "koKR": "죽음의 광산",
+        "plPL": "Nawiedzone Kopalnie",
+        "ptBR": "Mina Assombrada",
+        "ruRU": "Призрачные копи",
+        "zhCN": "鬼灵矿",
+        "zhTW": "亡骸礦坑"
+      }
+    },
+    {
+      "name": "Industrial District",
+      "id": "IndustrialDistrict",
+      "tokens": [
+        "IndustrialDistrict"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Industriebezirk",
+        "enUS": "Industrial District",
+        "esES": "Distrito Industrial",
+        "esMX": "Distrito industrial",
+        "frFR": "Le district industriel",
+        "itIT": "Distretto Industriale",
+        "koKR": "공업 지구",
+        "plPL": "Dzielnica Przemysłowa",
+        "ptBR": "Distrito Industrial",
+        "ruRU": "Промзона",
+        "zhCN": "工业园区",
+        "zhTW": "機戰工業區"
+      }
+    },
+    {
+      "name": "Infernal Shrines",
+      "id": "Shrines",
+      "tokens": [
+        "Shrines"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Höllenschreine",
+        "enUS": "Infernal Shrines",
+        "esES": "Santuarios Infernales",
+        "esMX": "Sagrarios Infernales",
+        "frFR": "Les sanctuaires infernaux",
+        "itIT": "Altari Infernali",
+        "koKR": "불지옥 신단",
+        "plPL": "Piekielne Kapliczki",
+        "ptBR": "Santuários Infernais",
+        "ruRU": "Оскверненные святилища",
+        "zhCN": "炼狱圣坛",
+        "zhTW": "煉獄聖壇"
+      }
+    },
+    {
+      "name": "Lost Cavern",
+      "id": "LostCavern",
+      "tokens": [
+        "LostCavern"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Vergessene Höhle",
+        "enUS": "Lost Cavern",
+        "esES": "Caverna Perdida",
+        "esMX": "Caverna perdida",
+        "frFR": "Le caveau perdu",
+        "itIT": "Caverna Perduta",
+        "koKR": "잃어버린 동굴",
+        "plPL": "Zaginiona Pieczara",
+        "ptBR": "Caverna Perdida",
+        "ruRU": "Затерянный грот",
+        "zhCN": "失落洞窟",
+        "zhTW": "失落洞窟"
+      }
+    },
+    {
+      "name": "Lunar Rocket Racing",
+      "id": "LunarFestival",
+      "tokens": [
+        "LunarFestival"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Mondfest-Raketenrennen",
+        "enUS": "Lunar Rocket Racing",
+        "esES": "Carrera de cohetes lunares",
+        "esMX": "Carrera de cohete lunar",
+        "frFR": "La piste aux fusées",
+        "itIT": "Corsa sui Razzi Lunari",
+        "koKR": "달의 축제 로켓 경주",
+        "plPL": "Księżycowe Wyścigi Rakietowe",
+        "ptBR": "Corrida de Foguetes Lunares",
+        "ruRU": "Лунная гонка",
+        "zhCN": "闹新春火箭竞速赛",
+        "zhTW": "賀歲沖天飛車大賽"
+      }
+    },
+    {
+      "name": "Pull Party",
+      "id": "PullParty",
+      "tokens": [
+        "PullParty"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Ich glaub, es hakt",
+        "enUS": "Pull Party",
+        "esES": "Echar el gancho",
+        "esMX": "Fiesta de ganchos",
+        "frFR": "Accro au crochet",
+        "itIT": "Agganci pericolosi",
+        "koKR": "갈고리 파티",
+        "plPL": "Impreza przy Basenie",
+        "ptBR": "Puxa-puxa",
+        "ruRU": "Притягательные личности",
+        "zhCN": "拉钩派对",
+        "zhTW": "鉤鉤派對"
+      }
+    },
+    {
+      "name": "Punisher Arena",
+      "id": "ArenaModePunisher",
+      "tokens": [
+        "ArenaModePunisher",
+        "ShrinesSimple"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Bestraferarena",
+        "enUS": "Punisher Arena",
+        "esES": "Arena de los castigadores",
+        "esMX": "Arena del castigador",
+        "frFR": "L’arène des dominateurs",
+        "itIT": "Arena: Punitori",
+        "koKR": "응징자 투기장",
+        "plPL": "Arena Pogromców",
+        "ptBR": "Arena do Algoz",
+        "ruRU": "Арена Карателей",
+        "zhCN": "惩罚者竞技场",
+        "zhTW": "暴虐魔競技場"
+      }
+    },
+    {
+      "name": "Sandbox (Cursed Hollow)",
+      "id": "CursedHollowSandbox",
+      "tokens": [
+        "CursedHollowSandbox",
+        "CursedHollow"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Sandbox (Verfluchtes Tal)",
+        "enUS": "Sandbox (Cursed Hollow)",
+        "esES": "Terreno de pruebas (Cuenca Maldita)",
+        "esMX": "Sandbox (Hondonada maldita)",
+        "frFR": "Bac à sable (Le val maudit)",
+        "itIT": "Sandbox (Valle Maledetta)",
+        "koKR": "샌드박스 (저주받은 골짜기)",
+        "plPL": "Sandbox (Przeklęta Kotlina)",
+        "ptBR": "Mapa Fechado (Clareira Maldita)",
+        "ruRU": "Песочница (Проклятая лощина)",
+        "zhCN": "沙盒（诅咒谷）",
+        "zhTW": "試驗模式（詛咒谷地）"
+      }
+    },
+    {
+      "name": "Sandbox (Volskaya Foundry)",
+      "id": "VolskayaSandbox",
+      "tokens": [
+        "Volskaya",
+        "VolskayaSandbox"
+      ],
+      "primary": false,
+      "names": {
+        "deDE": "Sandbox (Volskaya-Fertigung)",
+        "enUS": "Sandbox (Volskaya Foundry)",
+        "esES": "Terreno de pruebas (Fundición de Volskaya)",
+        "esMX": "Sandbox (Fundición de Volskaya)",
+        "frFR": "Bac à sable (La fonderie Volskaya)",
+        "itIT": "Sandbox (Fonderia Volskaya)",
+        "koKR": "샌드박스 (볼스카야 공장)",
+        "plPL": "Sandbox (Odlewnia Volskaya Industries)",
+        "ptBR": "Mapa Fechado (Fundição Volskaya)",
+        "ruRU": "Песочница (Завод Вольской)",
+        "zhCN": "沙盒（沃斯卡娅铸造厂）",
+        "zhTW": "試驗模式（伏斯凱亞鑄造廠）"
+      }
+    },
+    {
+      "name": "Silver City",
+      "id": "SilverCity",
+      "tokens": [
+        "SilverCity"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Silberne Stadt",
+        "enUS": "Silver City",
+        "esES": "Ciudad de Plata",
+        "esMX": "Ciudad argenta",
+        "frFR": "La cité d’argent",
+        "itIT": "Città d'Argento",
+        "koKR": "은빛 도시",
+        "plPL": "Srebrne Miasto",
+        "ptBR": "Cidade de Prata",
+        "ruRU": "Серебряный город",
+        "zhCN": "白银城",
+        "zhTW": "銀光之城"
+      }
+    },
+    {
+      "name": "Sky Temple",
+      "id": "ControlPoints",
+      "tokens": [
+        "ControlPoints",
+        "SkyTemple"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Tempel des Himmels",
+        "enUS": "Sky Temple",
+        "esES": "Templo Celeste",
+        "esMX": "Templo celeste",
+        "frFR": "Le temple céleste",
+        "itIT": "Tempio Celeste",
+        "koKR": "하늘 사원",
+        "plPL": "Podniebna Świątynia",
+        "ptBR": "Templo Celeste",
+        "ruRU": "Небесный храм",
+        "zhCN": "天空殿",
+        "zhTW": "天空神殿"
+      }
+    },
+    {
+      "name": "Snow Brawl",
+      "id": "SnowBrawl",
+      "tokens": [
+        "CursedHollow",
+        "SnowBrawl"
+      ],
+      "primary": false,
+      "names": {
+        "deDE": "Schneeballschlacht",
+        "enUS": "Snow Brawl",
+        "esES": "Combate bajo cero",
+        "esMX": "Contienda nevada",
+        "frFR": "Choc au sommet",
+        "itIT": "Rissa nella Neve",
+        "koKR": "눈싸움 난투",
+        "plPL": "Bójka na Śnieżki",
+        "ptBR": "Contenda na Neve",
+        "ruRU": "Потасовка со снежками",
+        "zhCN": "雪球乱斗",
+        "zhTW": "雪球大亂鬥"
+      }
+    },
+    {
+      "name": "Temple Arena",
+      "id": "ArenaModeSkyTemple",
+      "tokens": [
+        "ArenaModeSkyTemple",
+        "SkyTempleSimple"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Tempelarena",
+        "enUS": "Temple Arena",
+        "esES": "Arena del Templo",
+        "esMX": "Arena del Templo",
+        "frFR": "L’arène des temples",
+        "itIT": "Arena: Tempio",
+        "koKR": "사원 투기장",
+        "plPL": "Arena Świątynna",
+        "ptBR": "Arena do Templo",
+        "ruRU": "Арена Небесного храма",
+        "zhCN": "神殿竞技场",
+        "zhTW": "神殿競技場"
+      }
+    },
+    {
+      "name": "Tomb of the Spider Queen",
+      "id": "Crypts",
+      "tokens": [
+        "Crypts",
+        "TombSpiderQueen"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Grabkammer der Spinnenkönigin",
+        "enUS": "Tomb of the Spider Queen",
+        "esES": "Tumba de la Reina Araña",
+        "esMX": "Tumba de la reina araña",
+        "frFR": "La tombe de la reine araignée",
+        "itIT": "Tomba della Regina Ragno",
+        "koKR": "거미 여왕의 무덤",
+        "plPL": "Grobowiec Pajęczej Królowej",
+        "ptBR": "Tumba da Aranha Rainha",
+        "ruRU": "Гробница Королевы Пауков",
+        "zhCN": "蛛后墓",
+        "zhTW": "蛛后之墓"
+      }
+    },
+    {
+      "name": "Towers of Doom",
+      "id": "TowersOfDoom",
+      "tokens": [
+        "TowersOfDoom"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Türme des Unheils",
+        "enUS": "Towers of Doom",
+        "esES": "Torres de Fatalidad",
+        "esMX": "Torres de la perdición",
+        "frFR": "Les tours du destin",
+        "itIT": "Torri della Rovina",
+        "koKR": "파멸의 탑",
+        "plPL": "Wieże Zagłady",
+        "ptBR": "Torres da Perdição",
+        "ruRU": "Башни Рока",
+        "zhCN": "末日塔",
+        "zhTW": "厄運之塔"
+      }
+    },
+    {
+      "name": "Trial Grounds",
+      "id": "TrialGrounds",
+      "tokens": [
+        "TrialGrounds"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Stiftung Waffentest",
+        "enUS": "Trial Grounds",
+        "esES": "Campo de pruebas",
+        "esMX": "Terrenos de prueba",
+        "frFR": "Le terrain d’entraînement",
+        "itIT": "Campi d'Addestramento",
+        "koKR": "시험의 땅",
+        "plPL": "Pola Próby",
+        "ptBR": "Campos de Prova",
+        "ruRU": "Испытательный полигон",
+        "zhCN": "试炼场",
+        "zhTW": "試煉場"
+      }
+    },
+    {
+      "name": "Volskaya Foundry",
+      "id": "Volskaya",
+      "tokens": [
+        "Volskaya"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Volskaya-Fertigung",
+        "enUS": "Volskaya Foundry",
+        "esES": "Fundición de Volskaya",
+        "esMX": "Fundición de Volskaya",
+        "frFR": "La fonderie Volskaya",
+        "itIT": "Fonderia Volskaya",
+        "koKR": "볼스카야 공장",
+        "plPL": "Odlewnia Volskaya Industries",
+        "ptBR": "Fundição Volskaya",
+        "ruRU": "Завод Вольской",
+        "zhCN": "沃斯卡娅铸造厂",
+        "zhTW": "伏斯凱亞鑄造廠"
+      }
+    },
+    {
+      "name": "Warhead Junction",
+      "id": "Warhead Junction",
+      "tokens": [
+        "Warhead Junction",
+        "WarheadJunction"
+      ],
+      "primary": true,
+      "names": {
+        "deDE": "Sprengkopfmanufaktur",
+        "enUS": "Warhead Junction",
+        "esES": "Estación Nuclear",
+        "esMX": "Cruce nuclear",
+        "frFR": "Menace nucléaire",
+        "itIT": "Stazione Atomica",
+        "koKR": "핵탄두 격전지",
+        "plPL": "Poligon Nuklearny",
+        "ptBR": "Junção da Ogiva",
+        "ruRU": "Ядерный полигон",
+        "zhCN": "弹头枢纽站",
+        "zhTW": "核武戰地"
+      }
+    }
+  ]
+}

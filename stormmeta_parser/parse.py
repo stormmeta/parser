@@ -1,9 +1,12 @@
 """Decode a .StormReplay into a JSON-safe match dict."""
 
 import datetime
+import time
 
 from .fingerprint import _init_random_value, _player_toon_ids, fingerprint_from_values
 from ._archive import ReplaySource
+from .battlelobby import assign_party_ids, battletag_and_party
+from .errors import UnsupportedBuildError
 
 # HotS simulates 16 game loops per second. Duration is that length, 1 decimal.
 GAME_LOOPS_PER_SECOND = 16
@@ -11,7 +14,8 @@ GAME_LOOPS_PER_SECOND = 16
 # Windows FILETIME epoch used by replay.details m_timeUTC.
 _FILETIME_EPOCH = datetime.datetime(1601, 1, 1)
 
-# m_ammId values from the reference extractor. Unknown ids are custom games.
+# m_ammId values from the reference extractor. 50101 is ARAM. Unknown ids
+# stay custom games. The server applies the same list before stats.
 GAME_MODES = {
     50001: "Quick Match",
     50021: "Versus AI",
@@ -21,6 +25,7 @@ GAME_MODES = {
     50061: "Hero League",
     50071: "Team League",
     50091: "Storm League",
+    50101: "ARAM",
 }
 
 # Attribute 4010 on global scope 16: 'stan' standard, 'drft' draft.
@@ -52,6 +57,22 @@ STAT_KEYS = (
     "MercCampCaptures",
     "TownKills",
 )
+
+# Score columns a stats site wants beyond the original board. Missing on a
+# replay means the key is omitted, same as STAT_KEYS.
+EXTRA_STAT_KEYS = (
+    "HighestKillStreak",
+    "PhysicalDamage",
+    "SpellDamage",
+    "CreepDamage",
+    "EndOfMatchAwardMVPBoolean",
+)
+
+_EXTRACTED_STAT_KEYS = STAT_KEYS + EXTRA_STAT_KEYS
+
+# Attribute 4008 on a player's scope is the account hero level (mastery),
+# right-aligned in four characters. Scope id is the 1-based tracker player id.
+_ATTR_HERO_LEVEL = 4008
 
 
 def text(value):
@@ -118,7 +139,7 @@ def _score_rows(events, count):
         for index in range(count):
             rows[index] = {
                 key: columns[key][index]
-                for key in STAT_KEYS
+                for key in _EXTRACTED_STAT_KEYS
                 if key in columns and index < len(columns[key])
             }
     return rows
@@ -134,7 +155,9 @@ def _players(details, stats_rows):
             "name": text(raw["m_name"]),
             "hero": text(raw["m_hero"]),
             "team": raw["m_teamId"],
-            "result": "win" if code == 1 else "loss",
+            # 1 is a win and 2 is a loss. 0 means the replay never recorded a
+            # result (seen on an ARAM that has no end-of-game digest).
+            "result": {1: "win", 2: "loss"}.get(code, "unknown"),
             "result_code": code,
             "toon": {
                 "region": toon["m_region"],
@@ -157,42 +180,223 @@ def _winner_team(players):
     return None
 
 
-def parse_replay(path, include_stats=True):
+def parse_replay(path, include_stats=True, game_events="full"):
     """Parse one replay into a JSON-safe dict.
 
-    Tracker events are decoded only when ``include_stats`` is true. Game
-    events are never decoded. ``result`` is ``"win"`` or ``"loss"`` and
-    ``result_code`` is the protocol integer (1 win, 2 loss).
+    Tracker events are decoded only when ``include_stats`` is true.
+    ``game_events`` is ``"full"`` (every command), ``"needed"`` (only the
+    types the spatial blob keeps), or ``"off"`` (scoreboard, talents, and
+    draft, with no spatial blob). Message events and the game-event stream
+    are stored on ``spatial`` when they are decoded. ``result`` is
+    ``"win"``, ``"loss"``, or ``"unknown"`` and ``result_code`` is the
+    protocol integer (1 win, 2 loss, anything else unknown).
+
+    Talent picks, the draft, and score columns come from tracker events.
+    Timelines and the spatial blob come from tracker plus game events.
+    Battletags and party come from the battlelobby blob. Account hero level
+    is attribute 4008. A build whose protocol file is missing fails with
+    ``UnsupportedBuildError`` when the newest protocol cannot decode the body.
+
+    ``timings`` maps stage names to milliseconds.
     """
+
+    if game_events not in ("full", "needed", "off"):
+        raise ValueError("game_events must be full, needed, or off")
+    timings = {}
     with ReplaySource(path) as replay:
-        details = replay.details()
-        initdata = replay.initdata()
-        attributes = replay.attributes()
+        try:
+            started = time.perf_counter()
+            details = replay.details()
+            initdata = replay.initdata()
+            attributes = replay.attributes()
+            timings["header_details"] = _elapsed_ms(started)
+            started = time.perf_counter()
+            if not include_stats:
+                events = None
+            elif game_events == "off":
+                from .game_decode import DIGEST_TRACKER_EVENTS
+
+                events = list(replay.tracker_events(only=DIGEST_TRACKER_EVENTS))
+            else:
+                events = list(replay.tracker_events())
+            timings["tracker"] = _elapsed_ms(started) if include_stats else 0
+        except UnsupportedBuildError:
+            raise
+        except Exception as exc:
+            if replay.protocol_fallback:
+                raise UnsupportedBuildError(replay.build) from exc
+            raise
         raw_players = details["m_playerList"]
-        if include_stats:
-            stats_rows = _score_rows(replay.tracker_events(), len(raw_players))
+        if events is not None:
+            stats_rows = _score_rows(events, len(raw_players))
         else:
             stats_rows = None
         players = _players(details, stats_rows)
+        _attach_profile(players, attributes, replay.optional_file("replay.server.battlelobby"))
+        from .profile import apply_identity
+
+        apply_identity(players, attributes, initdata)
+        draft = []
+        match_events = {}
+        spatial = None
+        timings["messages"] = 0
+        timings["game_events"] = 0
+        timings["spatial_extract"] = 0
+        if events is not None:
+            # Imported lazily so events.py can use parse.text without a cycle.
+            from .detail import build_detail
+            from .events import extract_tracker
+
+            gates_loop = _gates_loop(events)
+            talents, draft = extract_tracker(
+                events,
+                len(players),
+                [player.get("hero_link") or player.get("hero") for player in players],
+                gates_loop=gates_loop,
+            )
+            for player, picks in zip(players, talents):
+                player["talents"] = picks
+            _attach_draft_teams(draft, players)
+            if game_events == "off":
+                messages = []
+                decoded = ()
+            else:
+                started = time.perf_counter()
+                try:
+                    messages = list(replay.message_events())
+                except Exception:
+                    messages = []
+                timings["messages"] = _elapsed_ms(started)
+                try:
+                    if game_events == "needed":
+                        from .game_stream import SPATIAL_EVENT_NAMES
+
+                        decoded = replay.game_events(only=SPATIAL_EVENT_NAMES)
+                    else:
+                        decoded = replay.game_events()
+                except Exception:
+                    decoded = ()
+            timed = _TimedEvents(decoded)
+            started = time.perf_counter()
+            match_events, spatial = build_detail(
+                events,
+                players,
+                messages,
+                timed,
+                gates_loop=gates_loop,
+                include_spatial=game_events != "off",
+            )
+            spent = _elapsed_ms(started)
+            timings["game_events"] = timed.milliseconds
+            timings["spatial_extract"] = max(0, spent - timed.milliseconds)
+        else:
+            for player in players:
+                player["talents"] = []
         random_value = _init_random_value(initdata)
         description = initdata["m_syncLobbyState"]["m_gameDescription"]
         amm_id = description["m_gameOptions"].get("m_ammId")
         game_mode = GAME_MODES.get(amm_id, "Custom/unknown")
         draft_attr = _draft_attr(attributes)
+        from .maps import map_token_from_events, resolve_map
+
+        english_map, localized_map, map_id = resolve_map(
+            text(details["m_title"]) or "",
+            map_token_from_events(events),
+        )
         return {
             "file": replay.path.name,
             "fingerprint": fingerprint_from_values(_player_toon_ids(details), random_value),
-            "map": text(details["m_title"]),
+            "map": english_map,
+            "map_localized": localized_map,
+            "map_id": map_id,
             "date_utc": filetime_to_utc(details["m_timeUTC"]),
             "build": replay.build,
+            "game_build": replay.game_build,
             "version": _version_string(replay.header, replay.build),
             "protocol_used": replay.protocol_used,
             "protocol_fallback": replay.protocol_fallback,
             "game_mode": game_mode,
             "amm_id": amm_id,
+            "max_users": description.get("m_maxUsers"),
             "draft_attr_4010": draft_attr,
             "mode_confirmed": mode_is_confirmed(game_mode, draft_attr),
             "duration_s": _duration_s(replay.header),
             "winner_team": _winner_team(players),
+            "draft": draft,
+            "events": match_events,
+            "spatial": spatial,
             "players": players,
+            "timings": timings,
         }
+
+
+def _elapsed_ms(started):
+    return int((time.perf_counter() - started) * 1000)
+
+
+class _TimedEvents:
+    """Iterator that records how long pulling the next event takes."""
+
+    def __init__(self, events):
+        self._events = iter(events)
+        self._seconds = 0.0
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        started = time.perf_counter()
+        try:
+            return next(self._events)
+        finally:
+            self._seconds += time.perf_counter() - started
+
+    @property
+    def milliseconds(self):
+        return int(self._seconds * 1000)
+
+
+def _attach_profile(players, attributes, battlelobby):
+    levels = _account_hero_levels(attributes, len(players))
+    party_keys = []
+    for index, player in enumerate(players):
+        tag, party_key = battletag_and_party(battlelobby, player.get("name") or "")
+        player["account_hero_level"] = levels[index]
+        player["battletag"] = tag or player.get("name")
+        party_keys.append(party_key)
+    for player, party in zip(players, assign_party_ids(party_keys)):
+        player["party"] = party
+
+
+def _account_hero_levels(attributes, count):
+    scopes = attributes.get("scopes") or {}
+    levels = []
+    for index in range(count):
+        scope = scopes.get(index + 1) or {}
+        entries = scope.get(_ATTR_HERO_LEVEL) or []
+        level = None
+        if entries:
+            raw = text(entries[0].get("value"))
+            if raw is not None and str(raw).strip().lstrip("-").isdigit():
+                level = int(str(raw).strip())
+        levels.append(level)
+    return levels
+
+
+def _gates_loop(events):
+    """Tracker loop where the gates open. That loop is in-game 0:00."""
+
+    for event in events or ():
+        if text(event.get("m_eventName")) != "GatesOpen":
+            continue
+        loop = event.get("_gameloop")
+        if isinstance(loop, int) and not isinstance(loop, bool):
+            return loop
+    return 0
+
+
+def _attach_draft_teams(draft, players):
+    for action in draft:
+        slot = action.get("slot")
+        if action.get("team") is None and isinstance(slot, int) and 0 <= slot < len(players):
+            action["team"] = players[slot]["team"]

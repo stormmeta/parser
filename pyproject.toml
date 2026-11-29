@@ -28,5 +28,8 @@ stormmeta-parse = "stormmeta_parser.cli:main"
 where = ["."]
 include = ["stormmeta_parser*"]
 
+[tool.setuptools.package-data]
+stormmeta_parser = ["data/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

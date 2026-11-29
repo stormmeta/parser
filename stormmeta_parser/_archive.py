@@ -34,7 +34,11 @@ class ReplaySource:
         header_module, _, _ = versions.build_or_latest(newest)
         content = self.archive.header["user_data_header"]["content"]
         self.header = header_module.decode_replay_header(content)
-        self.build = self.header["m_version"]["m_baseBuild"]
+        version = self.header["m_version"]
+        self.build = version["m_baseBuild"]
+        # m_build is the game build that recorded the replay. m_baseBuild is the
+        # protocol family. They are equal on most retail replays, not all.
+        self.game_build = version.get("m_build")
         (
             self.protocol,
             self.protocol_used,
@@ -69,7 +73,44 @@ class ReplaySource:
             self._read("replay.attributes.events")
         )
 
-    def tracker_events(self):
-        return self.protocol.decode_replay_tracker_events(
-            self._read("replay.tracker.events")
-        )
+    def tracker_events(self, only=None):
+        """Tracker stream. ``only`` skips event types the match digest does not use."""
+
+        data = self._read("replay.tracker.events")
+        if only is None:
+            return self.protocol.decode_replay_tracker_events(data)
+        from .game_decode import iter_tracker_events
+
+        return iter_tracker_events(self.protocol, data, only)
+
+    def message_events(self):
+        """Chat and pings. Empty when the replay has no message file."""
+
+        data = self.optional_file("replay.message.events")
+        if not data:
+            return iter(())
+        return self.protocol.decode_replay_message_events(data)
+
+    def game_events(self, only=None):
+        """Command stream. ``only`` is a set of ``_event`` names to decode.
+
+        Other event types are walked with ``skip_instance`` so the bit cursor
+        stays aligned without building those structs.
+        """
+
+        data = self.optional_file("replay.game.events")
+        if not data:
+            return iter(())
+        if only is None:
+            return self.protocol.decode_replay_game_events(data)
+        from .game_decode import iter_game_events
+
+        return iter_game_events(self.protocol, data, only)
+
+    def optional_file(self, name):
+        """Raw MPQ file bytes, or None when the replay does not contain it."""
+
+        try:
+            return self.archive.read_file(name)
+        except Exception:
+            return None

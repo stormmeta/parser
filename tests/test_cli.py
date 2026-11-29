@@ -31,7 +31,9 @@ def test_module_pretty_matches_library():
     proc = _run([sys.executable, "-m", "stormmeta_parser", str(replay), "--pretty"])
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.startswith("{\n")
-    assert json.loads(proc.stdout) == parse_replay(replay)
+    expected = parse_replay(replay)
+    expected.pop("timings", None)
+    assert json.loads(proc.stdout) == expected
 
 
 def test_no_stats_and_fingerprint_flags():
@@ -51,7 +53,9 @@ def test_no_stats_and_fingerprint_flags():
     )
     assert quiet.returncode == 0, quiet.stderr
     parsed = json.loads(quiet.stdout)
-    assert parsed == parse_replay(replay, include_stats=False)
+    expected = parse_replay(replay, include_stats=False)
+    expected.pop("timings", None)
+    assert parsed == expected
     assert "stats" not in parsed["players"][0]
 
 
