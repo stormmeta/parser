@@ -1,0 +1,92 @@
+name: Propose parser release to server
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-proposal-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    if: >-
+      vars.SERVER_PARSER_PROPOSALS_ENABLED == 'true' &&
+      github.repository == 'stormmeta/parser' && github.repository_id == '1418064521' &&
+      github.event.action == 'published' && !github.event.release.draft && !github.event.release.prerelease
+    # Enable only after the environment restricts access to trusted release tags.
+    # The signing key belongs only in that environment, never in general PR jobs.
+    environment: server-parser-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SERVER_HELPER_SHA: 0ffdb1b0d07d5905e6e78727836b2b799d336e25
+    steps:
+      - name: Verify the canonical release using the parser job identity
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api=repos/stormmeta/parser
+          # The list endpoint also works before the first release. A 404 from
+          # releases/latest cannot distinguish no release from denied access.
+          count=$(gh api "$api/releases" --jq 'length')
+          main=$(gh api "$api/git/ref/heads/main" --jq '.object.sha')
+          echo "Parser reads succeeded: first page $count releases, main $main"
+          jq -e '.repository.id == 1418064521 and .repository.full_name == "stormmeta/parser"
+            and .action == "published" and .release.draft == false and .release.prerelease == false
+            and (.release.published_at | type == "string")' "$GITHUB_EVENT_PATH" >/dev/null
+          id=$(jq -er '.release.id | numbers | select(. > 0)' "$GITHUB_EVENT_PATH")
+          tag=$(jq -er '.release.tag_name | select(length > 0)' "$GITHUB_EVENT_PATH")
+          [[ "$GITHUB_REF" == "refs/tags/$tag" && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          latest=$(gh api "$api/releases/latest" --jq '.id')
+          test "$latest" = "$id"
+          encoded=$(jq -rn --arg tag "$tag" '$tag | @uri')
+          target=$(gh api "$api/git/ref/tags/$encoded" --jq '.object')
+          while [[ $(jq -r '.type' <<<"$target") == tag ]]; do
+            object=$(jq -er '.sha | select(test("^[0-9a-f]{40}$"))' <<<"$target")
+            target=$(gh api "$api/git/tags/$object" --jq '.object')
+          done
+          jq -e --arg sha "$GITHUB_SHA" '.type == "commit" and .sha == $sha' <<<"$target" >/dev/null
+          base=$(gh api "$api/compare/$GITHUB_SHA...$main" --jq '.merge_base_commit.sha')
+          test "$base" = "$GITHUB_SHA"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Issue a short-lived server-only proposal token
+        id: writer
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.SERVER_PROPOSAL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SERVER_PROPOSAL_APP_PRIVATE_KEY }}
+          owner: stormmeta
+          repositories: server
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Check out the immutable server proposal command
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: stormmeta/server
+          ref: ${{ env.SERVER_HELPER_SHA }}
+          token: ${{ steps.writer.outputs.token }}
+          persist-credentials: false
+          path: server
+
+      - name: Propose one draft server PR
+        shell: bash
+        working-directory: server
+        env:
+          PARSER_READ_TOKEN: ${{ github.token }}
+          SERVER_PROPOSAL_TOKEN: ${{ steps.writer.outputs.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SERVER_HELPER_SHA"
+          GH_TOKEN="$SERVER_PROPOSAL_TOKEN" gh api repos/stormmeta/server/git/ref/heads/main --jq '.object.sha'
+          GH_TOKEN="$SERVER_PROPOSAL_TOKEN" gh api 'repos/stormmeta/server/pulls?state=open&per_page=1' --jq 'length'
+          python3 -m scripts.ci.propose_parser_release --release-id "$RELEASE_ID" --parser-sha "$GITHUB_SHA" --propose
