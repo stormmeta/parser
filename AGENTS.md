@@ -2,7 +2,7 @@
 
 ## Code Review Rules
 
-Storm Meta is a Heroes of the Storm replay stats system: a Windows uploader watches for new replays and uploads them, the server (API + background worker) stores and processes them, the parser decodes replay files, the website shows the stats, and uploader-releases is the PUBLIC download repo for uploader builds. One developer, small user base, single droplet. Favor simple, correct, maintainable code over clever or "enterprise" patterns.
+Storm Meta is a Heroes of the Storm replay stats system: a Windows uploader watches for new replays and uploads them, the server (API + background worker) stores and processes them, the parser decodes replay files, and the website shows the stats. One developer, small user base, single droplet. Favor simple, correct, maintainable code over clever or "enterprise" patterns.
 
 ### What I care about most (in order)
 1. Data model and data integrity. Are the tables/fields/types the simplest ones that correctly represent replays, matches, players and stats? Flag duplicated or derivable data, fields that can drift out of sync, missing uniqueness or foreign-key constraints, unsafe migrations (data loss, long locks, no backfill, no rollback), and anything that could double-count, drop, or corrupt a replay or its stats. Re-uploading the same replay must be safe (idempotent, deduplicated).
@@ -19,7 +19,6 @@ Storm Meta is a Heroes of the Storm replay stats system: a Windows uploader watc
 - MIN_CLIENT_VERSION (forcing uploader updates) should only be raised for truly breaking changes. Flag bumps that aren't justified.
 - The server pins the parser to an exact commit with archive and wheel hashes. Flag changes that loosen the pin, skip hash checks, or let an untested parser reach production.
 - CI/workflow changes: flag anything that grants broader permissions, exposes secrets to forked PRs, or runs untrusted code on a self-hosted runner.
-- uploader-releases is public: don't describe security weaknesses in detail in public comments there; say "security issue, see private follow-up" instead.
 
 ### How to report
 - Give every finding an ID (F1, F2, …), a severity (High / Medium / Low), the file and line, what's wrong, why it matters, and a concrete fix.
