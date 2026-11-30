@@ -144,7 +144,7 @@ Toon ids `[20, 1]` and random value `7` produce `aa534e4e-0208-bc47-31d0-eb4e7ae
 pytest
 ```
 
-`tests/fixtures/replays` holds 10 replays. `tests/fixtures/results.json` is the expected metadata, fingerprint, and score lines. GitHub Actions runs the same `pytest` on Python 3.12 after `pip install -e vendor/heroprotocol -e ".[test]"`, for pushes to `main` and pull requests, on the self-hosted runner on the StormMeta droplet (label `stormmeta-droplet`).
+`tests/fixtures/replays` holds 10 replays. `tests/fixtures/results.json` is the expected metadata, fingerprint, and score lines. GitHub Actions runs the same `pytest` on Python 3.12 after `pip install -e vendor/heroprotocol -e ".[test]"`, for pushes to `main` and pull requests, on a GitHub-hosted `ubuntu-24.04` runner.
 
 ## Vendored heroprotocol
 

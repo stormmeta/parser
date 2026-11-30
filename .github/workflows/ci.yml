@@ -1,8 +1,9 @@
 name: CI
 
-# Main pushes and pull requests only, on Python 3.12, on the droplet's
-# self-hosted runner (repo-level, label stormmeta-droplet, unprivileged user
-# gh-runner-parser with no docker access and no secrets).
+# Main pushes and pull requests only, on Python 3.12, on a GitHub-hosted
+# runner. No job in this repository uses the droplet's self-hosted runner:
+# the repository is going public, and GitHub advises against self-hosted
+# runners on public repositories.
 on:
   push:
     branches: [main]
@@ -22,9 +23,11 @@ concurrency:
 
 jobs:
   test:
-    # Code from a fork never runs on the droplet.
+    # Same-repo pull requests only, as before.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, stormmeta-droplet]
+    # An explicit image, not ubuntu-latest, so a runner image upgrade is a
+    # reviewed change. ubuntu-24.04 ships Python 3.12 (asserted below).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -64,6 +67,7 @@ jobs:
       - name: Python 3.12 virtualenv
         run: |
           python3 --version
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
           python3 -m venv "$RUNNER_TEMP/venv"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Install
