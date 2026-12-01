@@ -131,3 +131,22 @@ def test_include_stats_false_omits_stats():
     assert parsed["map_id"] == _MAP_IDS[expected["map"]]
     assert parsed["players"]
     assert all("stats" not in player for player in parsed["players"])
+
+
+def _hero_level_attributes(*values):
+    """Attribute 4008 on player scopes 1..n, shaped like replay.attributes."""
+    return {"scopes": {index + 1: {4008: [{"value": value}]} for index, value in enumerate(values)}}
+
+
+def test_account_hero_level_reads_padded_digits():
+    from stormmeta_parser.parse import _account_hero_levels
+
+    attributes = _hero_level_attributes(b"  42", "1234", b"   0", "-3")
+    assert _account_hero_levels(attributes, 5) == [42, 1234, 0, -3, None]
+
+
+@pytest.mark.parametrize("value", [b"--5", "--5", "\u00b2", b"\xc2\xb2", "4 2", "+7", "", b"\xff\xff"])
+def test_malformed_account_hero_level_is_none_not_a_crash(value):
+    from stormmeta_parser.parse import _account_hero_levels
+
+    assert _account_hero_levels(_hero_level_attributes(value, "17"), 2) == [None, 17]
