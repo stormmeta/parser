@@ -108,6 +108,35 @@ def test_audit_reports_resolve_and_infer_without_new_output_fields():
     assert "inferred" not in report["resolve_map"].values()
 
 
+def test_stored_row_uses_events_mapSize():
+    """Stored matches keep the size at events.mapSize. Ignoring it leaves size unknown."""
+
+    payload = {
+        "map_name": "Cursed Hollow",
+        "map_id": "CursedHollow",
+        "events": {
+            "mapSize": {"x": 1, "y": 1},
+            "objectives": [{"name": "TributeCollected"}],
+        },
+    }
+    report = audit_parsed(payload)
+    assert report["map_size"] == [1, 1]
+    assert report["infer_map"] is None
+
+    matching = {
+        "map_name": "Cursed Hollow",
+        "map_id": "CursedHollow",
+        "events": {
+            "mapSize": {"x": 256, "y": 216},
+            "map_size": {"x": 1, "y": 1},
+            "objectives": [{"name": "TributeCollected"}],
+        },
+    }
+    preferred = audit_parsed(matching)
+    assert preferred["map_size"] == [256, 216]
+    assert preferred["infer_map"] == "CursedHollow"
+
+
 def test_stored_parse_without_players_audits():
     payload = {
         "map_localized": "Cursed Hollow",

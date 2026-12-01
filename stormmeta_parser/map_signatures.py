@@ -22,9 +22,11 @@ Audit a stored parse (no replay bytes) with::
     python -m stormmeta_parser.map_signatures audit match.json
 
 ``match.json`` is a ``parse_replay`` object, or the same map and event
-fields without the player list. The server can call ``audit_parsed`` or
-``audit_observation`` on that object. A ``.StormReplay`` path works too;
-it reads the tracker stream and does not write parser output.
+fields without the player list. Stored match rows keep the size at
+``events.mapSize``. The parser digest emits ``events.map_size``; that key
+is still accepted. The server can call ``audit_parsed`` or
+``audit_observation``. A ``.StormReplay`` path works too; it reads the
+tracker stream and does not write parser output.
 """
 
 import argparse
@@ -489,11 +491,27 @@ def _spatial_of(payload):
     return None
 
 
+def _size_value(source):
+    """Size from one object.
+
+    Stored rows use ``mapSize``. The parser digest emits ``map_size``
+    (``build_detail`` copies the spatial ``mapSize`` onto that key), so
+    that name is the fallback.
+    """
+
+    if not isinstance(source, dict):
+        return None
+    if source.get("mapSize") is not None:
+        return source.get("mapSize")
+    return source.get("map_size")
+
+
 def observation_from_parsed(payload):
     """Title, tracker token, size, and markers from a stored parse.
 
     Prefer ``map_localized`` and ``map_token``. ``map`` / ``map_name`` and
     ``map_id`` fill in when a stored row omitted the raw title or token.
+    Size prefers ``mapSize``, then the parser's ``map_size``.
     """
 
     if not isinstance(payload, dict):
@@ -509,9 +527,9 @@ def observation_from_parsed(payload):
     if not isinstance(token, str) or not token:
         token = payload.get("map_id") if isinstance(payload.get("map_id"), str) else ""
     events = _events_of(payload)
-    size = events.get("map_size")
-    if size is None:
-        size = payload.get("map_size")
+    size = _size_value(events)
+    if size is None and events is not payload:
+        size = _size_value(payload)
     markers = markers_from_parts(_objective_names(events), _unit_names(_spatial_of(payload)))
     return title, token, size, markers
 
