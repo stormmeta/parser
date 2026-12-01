@@ -1,9 +1,9 @@
 name: CI
 
 # Main pushes and pull requests only, on Python 3.12, on a GitHub-hosted
-# runner. No job in this repository uses the droplet's self-hosted runner:
-# the repository is going public, and GitHub advises against self-hosted
-# runners on public repositories.
+# runner. No job in this repository uses a self-hosted runner: the repository
+# is public, and GitHub advises against self-hosted runners on public
+# repositories.
 on:
   push:
     branches: [main]
