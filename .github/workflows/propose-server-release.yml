@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      SERVER_HELPER_SHA: 3971f894a0b5cced1d62300e2f7aa96e93417542
+      SERVER_HELPER_SHA: 4e8e514dc872089df53e47caf5d13ef8ca1b9846
     steps:
       - name: Issue a short-lived server-only proposal token
         id: writer
