@@ -156,3 +156,76 @@ def test_commit_not_on_main_is_stale(repo):
     git(repo, "checkout", "-q", base)
     side = commit(repo, {"stormmeta_parser/parse.py": "x = 1\n"})
     assert release.decide(side, main, cwd=repo) == ("skip", None)
+
+
+# The write path, against a local bare repository standing in for GitHub.
+
+BOT = {"GIT_AUTHOR_NAME": "release-bot[bot]", "GIT_AUTHOR_EMAIL": "1+release-bot[bot]@users.noreply.github.com",
+       "GIT_COMMITTER_NAME": "release-bot[bot]", "GIT_COMMITTER_EMAIL": "1+release-bot[bot]@users.noreply.github.com"}
+
+
+@pytest.fixture
+def github(repo, tmp_path_factory, monkeypatch):
+    """A green shipped change on main, a bare remote, and the runner's checkout of it."""
+    green = commit(repo, {"stormmeta_parser/parse.py": "x = 1\n"})
+    root = tmp_path_factory.mktemp("github")
+    remote = root / "parser.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(repo), str(remote)], check=True)
+    work = root / "work"
+    subprocess.run(["git", "clone", "-q", str(remote), str(work)], check=True)
+    monkeypatch.setattr(release, "bot_identity", lambda token: BOT, raising=False)
+    return {"remote": remote, "work": work, "green": green, "upstream": repo}
+
+
+def bot_commits(remote):
+    return git(remote, "rev-list", "--author=release-bot", "main").split()
+
+
+def test_bump_pushes_one_commit_on_the_checked_main(github):
+    remote, green = github["remote"], github["green"]
+    assert release.apply_bump(green, "0.1.1", "token", green, remote=str(remote), cwd=github["work"]) is True
+    head = git(remote, "rev-parse", "main")
+    assert git(remote, "rev-list", f"{green}..main").split() == [head]
+    assert git(remote, "rev-parse", "main^") == green
+    assert bot_commits(remote) == [head]
+    assert git(remote, "diff", "--name-only", f"{green}..main") == release.INIT
+    assert '__version__ = "0.1.1"' in git(remote, "show", f"main:{release.INIT}")
+
+
+def test_main_moving_after_the_check_writes_nothing(github, capsys):
+    remote, green, upstream = github["remote"], github["green"], github["upstream"]
+    # A new code commit reaches main after the release run checked it.
+    newer = commit(upstream, {"stormmeta_parser/parse.py": "x = 2\n"}, "untested change")
+    git(upstream, "push", "-q", str(remote), "main")
+    assert release.apply_bump(green, "0.1.1", "token", green, remote=str(remote), cwd=github["work"]) is False
+    assert git(remote, "rev-parse", "main") == newer
+    assert bot_commits(remote) == []
+    assert f"main moved from {green} to {newer}" in capsys.readouterr().out
+
+
+def test_push_failure_with_main_unchanged_is_an_error(github):
+    remote, green = github["remote"], github["green"]
+    hook = remote / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho rejected >&2\nexit 1\n")
+    hook.chmod(0o755)
+    with pytest.raises(SystemExit, match="main was unchanged"):
+        release.apply_bump(green, "0.1.1", "token", green, remote=str(remote), cwd=github["work"])
+    assert git(remote, "rev-parse", "main") == green
+
+
+def test_apply_writes_on_the_main_it_rechecked(github, monkeypatch):
+    green = github["green"]
+    reads, writes = [], []
+
+    def remote_main(token):
+        reads.append(token)
+        return green
+
+    monkeypatch.setattr(release, "remote_main", remote_main)
+    monkeypatch.setattr(release, "decide", lambda sha, main, cwd=".": ("bump", "0.1.1"))
+    monkeypatch.setattr(release, "apply_bump", lambda *args, **kwargs: writes.append((args, kwargs)))
+    monkeypatch.setenv("RELEASE_TOKEN", "token")
+    monkeypatch.setattr("sys.argv", ["release.py", "apply", "--sha", green, "--action", "bump", "--version", "0.1.1"])
+    release.main()
+    assert reads == ["token"], "main must be read once, for the re-check"
+    assert writes == [((green, "0.1.1", "token", green), {})]

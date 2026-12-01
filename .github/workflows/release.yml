@@ -17,9 +17,15 @@ permissions:
   contents: read
 
 # One release decision at a time; never cancel a run that may be writing.
+# queue: max keeps every waiting run instead of the default single pending
+# slot, where a newly queued run (possibly for an older commit) replaces the
+# pending one and the current head is never released. Each run still checks
+# that its commit is current main, so a stale run only skips.
+# https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
 concurrency:
   group: parser-release
   cancel-in-progress: false
+  queue: max
 
 jobs:
   decide:

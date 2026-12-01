@@ -118,34 +118,62 @@ def remote_main(token):
     return main
 
 
-def apply_bump(sha, version, token):
-    """Commit the version change on top of main and push it without force."""
-    main = remote_main(token)
-    git("checkout", "-q", "--detach", main)
-    path = Path(INIT)
-    text, new = bump_patch(path.read_text())
-    if format_version(new) != version:
-        raise ValueError("bump differs from the decided version")
-    path.write_text(text)
-    numstat = git("diff", "--numstat").split("\n")
-    if [line for line in numstat if line] != [f"1\t1\t{INIT}"]:
-        raise ValueError("bump commit must change only the __version__ line")
+REMOTE = "https://github.com/stormmeta/parser.git"
+
+
+def auth_env(token):
+    """Git config that sends the token in a header, never in argv or the remote URL."""
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+            "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}"}
+
+
+def bot_identity(token):
     slug = os.environ["APP_SLUG"]
     user = subprocess.run(["gh", "api", f"users/{slug}[bot]", "--jq", ".id"], check=True, capture_output=True,
                           text=True, env={**os.environ, "GH_TOKEN": token}).stdout.strip()
     name, email = f"{slug}[bot]", f"{user}+{slug}[bot]@users.noreply.github.com"
-    identity = {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name,
-                "GIT_COMMITTER_EMAIL": email}
-    subprocess.run(["git", "commit", "-q", "-m", f"Release parser {version}", INIT], check=True,
-                   env={**os.environ, **identity})
-    # The token goes in a header through the environment, never in argv or the
-    # remote URL. A plain push fails if main moved after it was read.
-    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-    auth = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
-            "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}"}
-    subprocess.run(["git", "push", "https://github.com/stormmeta/parser.git", "HEAD:refs/heads/main"], check=True,
-                   env={**os.environ, **auth})
-    print(f"Pushed {git('rev-parse', 'HEAD').strip()} bumping {INIT} to {version} on {main}")
+    return {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name,
+            "GIT_COMMITTER_EMAIL": email}
+
+
+def remote_head(remote, token, cwd="."):
+    out = subprocess.run(["git", "ls-remote", remote, "refs/heads/main"], cwd=cwd, check=True, capture_output=True,
+                         text=True, env={**os.environ, **auth_env(token)}).stdout.split()
+    return out[0] if out else ""
+
+
+def apply_bump(sha, version, token, main, remote=REMOTE, cwd="."):
+    """Commit the version change on top of ``main`` and push it without force.
+
+    ``main`` is the commit the decision was re-checked against. The bump is
+    its child, so the plain push is a fast-forward only while the remote main
+    is still that commit. If main moved, the push is rejected, nothing is
+    written, and the newer commit's own run decides. Returns True when pushed.
+    """
+    git("checkout", "-q", "--detach", main, cwd=cwd)
+    path = Path(cwd) / INIT
+    text, new = bump_patch(path.read_text())
+    if format_version(new) != version:
+        raise ValueError("bump differs from the decided version")
+    path.write_text(text)
+    numstat = git("diff", "--numstat", cwd=cwd).split("\n")
+    if [line for line in numstat if line] != [f"1\t1\t{INIT}"]:
+        raise ValueError("bump commit must change only the __version__ line")
+    subprocess.run(["git", "commit", "-q", "-m", f"Release parser {version}", INIT], cwd=cwd, check=True,
+                   env={**os.environ, **bot_identity(token)})
+    push = subprocess.run(["git", "push", remote, "HEAD:refs/heads/main"], cwd=cwd, capture_output=True, text=True,
+                          env={**os.environ, **auth_env(token)})
+    if push.returncode:
+        now = remote_head(remote, token, cwd)
+        if now != main:
+            print(f"main moved from {main} to {now or 'nothing'} after the check; not releasing {version}. "
+                  "The newer commit's own run decides.")
+            return False
+        sys.stderr.write(push.stderr)
+        raise SystemExit("push of the bump commit failed while main was unchanged")
+    print(f"Pushed {git('rev-parse', 'HEAD', cwd=cwd).strip()} bumping {INIT} to {version} on {main}")
+    return True
 
 
 def apply_tag(sha, version, token):
@@ -180,9 +208,14 @@ def main():
         cli.error("apply needs --action and --version")
     token = os.environ["RELEASE_TOKEN"]
     # Re-decide against main as it is now, so a stale decision cannot write.
-    if decide(args.sha, remote_main(token)) != (args.action, args.version):
+    # The bump is written on exactly this main and nothing newer.
+    checked_main = remote_main(token)
+    if decide(args.sha, checked_main) != (args.action, args.version):
         raise SystemExit("decision changed since the decide job; not releasing")
-    (apply_bump if args.action == "bump" else apply_tag)(args.sha, args.version, token)
+    if args.action == "bump":
+        apply_bump(args.sha, args.version, token, checked_main)
+    else:
+        apply_tag(args.sha, args.version, token)
 
 
 if __name__ == "__main__":
