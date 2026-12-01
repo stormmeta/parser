@@ -4,7 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stormmeta-parser"
-version = "0.1.0"
+# The version lives only in stormmeta_parser/__init__.py. The server reads it
+# from there, and the release workflow bumps it there.
+dynamic = ["version"]
 description = "Heroes of the Storm replay parser"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -27,6 +29,9 @@ stormmeta-parse = "stormmeta_parser.cli:main"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["stormmeta_parser*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "stormmeta_parser.__version__" }
 
 [tool.setuptools.package-data]
 stormmeta_parser = ["data/*.json"]

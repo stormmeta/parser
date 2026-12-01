@@ -1,0 +1,87 @@
+name: Release
+
+# Publishes a parser release after green CI on main, in two passes (see
+# scripts/ci/release.py). The published release starts
+# propose-server-release.yml, which opens the server bump PR. The built-in
+# GITHUB_TOKEN cannot start that workflow, so writes use the parser release
+# App's token. Writes stay off until vars.PARSER_AUTO_RELEASE_ENABLED is 'true';
+# the decide job still logs what it would do.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release decision at a time; never cancel a run that may be writing.
+concurrency:
+  group: parser-release
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    if: >-
+      github.repository == 'stormmeta/parser' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Decide skip, bump or tag
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          main=$(gh api repos/stormmeta/parser/git/ref/heads/main --jq .object.sha)
+          if [ "$main" != "$SHA" ]; then
+            echo "main is $main, not $SHA; skipping"
+            echo "action=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/ci/release.py decide --sha "$SHA"
+
+  release:
+    needs: decide
+    if: vars.PARSER_AUTO_RELEASE_ENABLED == 'true' && contains(fromJSON('["bump","tag"]'), needs.decide.outputs.action)
+    # The environment allows main only and holds the App key.
+    environment: parser-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Issue a short-lived parser release token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          client-id: ${{ vars.PARSER_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PARSER_RELEASE_APP_PRIVATE_KEY }}
+          owner: stormmeta
+          repositories: parser
+          permission-contents: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Apply ${{ needs.decide.outputs.action }} ${{ needs.decide.outputs.version }}
+        env:
+          RELEASE_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          ACTION: ${{ needs.decide.outputs.action }}
+          VERSION: ${{ needs.decide.outputs.version }}
+        run: python3 scripts/ci/release.py apply --sha "$SHA" --action "$ACTION" --version "$VERSION"
