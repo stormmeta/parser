@@ -7,7 +7,13 @@ import subprocess
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("release", ROOT / "scripts/ci/release.py")
+SCRIPT = ROOT / "scripts/ci/release.py"
+# The server's wheel build runs tests/ against the installed wheels with only
+# tests/ and stormmeta_parser/data mounted. The release script is not shipped,
+# so these checks run only in a full checkout.
+if not SCRIPT.is_file():
+    pytest.skip("scripts/ci/release.py is not in this tree", allow_module_level=True)
+spec = importlib.util.spec_from_file_location("release", SCRIPT)
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
 
