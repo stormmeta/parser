@@ -44,7 +44,9 @@ _PING_NAMES = {
 }
 
 
-def build_spatial(tracker_events, message_events, game_events, player_count, gates_loop=0):
+def build_spatial(
+    tracker_events, message_events, game_events, player_count, gates_loop=0, streams=None
+):
     """Return the blob document. Chat text is included; the public API strips it.
 
     ``timeSec`` is seconds after ``gates_loop`` (the GatesOpen event). Loops
@@ -86,7 +88,7 @@ def build_spatial(tracker_events, message_events, game_events, player_count, gat
     from .game_stream import collect_game_events
     from .paths import rebuild_paths
 
-    game = collect_game_events(game_events, message_events, player_count)
+    game = collect_game_events(game_events, message_events, player_count, streams=streams)
     paths, snap_errors = rebuild_paths(anchors, game.pop("_orders"), gates_loop)
     from .paths import _median
 
@@ -124,6 +126,7 @@ def build_spatial(tracker_events, message_events, game_events, player_count, gat
         "clicks": game["clicks"],
         "abilityNames": game["abilityNames"],
         "messages": _message_view(game["chat"], game["pings"], gates_loop),
+        "streams": game["streams"],
     }
 
 
@@ -376,13 +379,11 @@ def _map_size(event, map_size):
 
 
 def _drain(events):
+    # Not used by parse_replay. A short read must not look finished; the
+    # parse path records that on ``streams`` instead of dropping the error.
     if events is None:
         return
-    try:
-        for event in events:
-            yield event
-    except Exception:
-        return
+    yield from events
 
 
 def _messages(message_events, game_events, player_count):

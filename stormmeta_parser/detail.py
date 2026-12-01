@@ -92,6 +92,7 @@ def build_detail(
     game_events,
     gates_loop=0,
     include_spatial=True,
+    streams=None,
 ):
     """Return ``(events, spatial)`` and fill awards, score, and talent latency.
 
@@ -103,12 +104,22 @@ def build_detail(
 
     player_count = len(players)
     teams = [player.get("team") if isinstance(player.get("team"), int) else 0 for player in players]
+    if streams is None:
+        streams = {}
     if include_spatial:
         spatial = build_spatial(
-            tracker_events, message_events, game_events, player_count, gates_loop=gates_loop
+            tracker_events,
+            message_events,
+            game_events,
+            player_count,
+            gates_loop=gates_loop,
+            streams=streams,
         )
     else:
         spatial = _digest_without_tracks()
+        for name in ("game", "messages"):
+            if not streams.get(name):
+                streams[name] = {"status": "not_requested"}
     levels = {}
     slot_levels = {}
     xp_rows = []
@@ -172,8 +183,8 @@ def build_detail(
             objectives.append(_read_objective(name, ints, strings, fixes, when))
     _apply_score(tracker_events, players)
     _apply_latency(players, slot_levels)
-    _apply_message_counts(players, spatial["messages"])
-    _apply_derived(players, spatial, gates_loop)
+    _apply_message_counts(players, spatial["messages"], _messages_measured(streams))
+    _apply_derived(players, spatial, gates_loop, _game_measured(streams))
     hero_tracks = _hero_tracks(spatial["heroPositions"])
     objective_times = _objective_clock(objectives, camps, structures)
     takedowns = [_with_context(death, teams, hero_tracks, objective_times) for death in deaths]
@@ -184,6 +195,10 @@ def build_detail(
     _mark_presence(objectives, hero_tracks, teams)
     _mark_presence(camps, hero_tracks, teams)
     bosses = [camp for camp in camps if camp.get("boss")]
+    if include_spatial and not _game_measured(streams):
+        # A prefix of move orders is not a finished path, so the summary
+        # number would look like a complete match.
+        spatial["pathMedianError"] = None
     team_levels = _team_level_list(levels, xp_rows)
     swings = _xp_swings(xp_rows, _winner(players))
     events = {
@@ -214,6 +229,7 @@ def build_detail(
         "gates_open_loop": gates_loop,
         "map_size": spatial.get("mapSize"),
         "path_median_error": spatial.get("pathMedianError"),
+        "streams": streams,
     }
     return events, spatial if include_spatial else None
 
@@ -452,7 +468,44 @@ def _apply_latency(players, slot_levels):
                 pick["pick_latency_sec"] = chosen - ready
 
 
-def _apply_message_counts(players, messages):
+def _stream_status(streams, name):
+    item = streams.get(name) if isinstance(streams, dict) else None
+    if not isinstance(item, dict):
+        return None
+    return item.get("status")
+
+
+def _messages_measured(streams):
+    """Pings and chat are complete only when both source streams finished."""
+
+    return _stream_status(streams, "game") == "decoded" and _stream_status(streams, "messages") == "decoded"
+
+
+def _game_measured(streams):
+    return _stream_status(streams, "game") == "decoded"
+
+
+def _unknown_derived():
+    return {
+        "apm": None,
+        "camera_lock_share": None,
+        "mounts": None,
+        "hearths": None,
+        "left": None,
+        "leave_reason": None,
+        "rejoined": None,
+        "afk": None,
+    }
+
+
+def _apply_message_counts(players, messages, measured=True):
+    if not measured:
+        for player in players:
+            extras = player.setdefault("extras", {})
+            extras["ping_count"] = None
+            extras["chat_count"] = None
+            extras["ping_types"] = None
+        return
     for player in players:
         extras = player.setdefault("extras", {})
         extras["ping_count"] = 0
@@ -702,9 +755,13 @@ def _read_loot(name, ints, strings, fixes, when, player_count, sprays, voices):
         voices.append(row)
 
 
-def _apply_derived(players, spatial, gates_loop):
+def _apply_derived(players, spatial, gates_loop, measured=True):
     """APM, camera lock, mount and hearth counts, and leave or AFK flags."""
 
+    if not measured:
+        for player in players:
+            player.setdefault("extras", {})["derived"] = _unknown_derived()
+        return
     commands = spatial.get("commands") or []
     keys = spatial.get("keys") or []
     talent_clicks = spatial.get("talentClicks") or []

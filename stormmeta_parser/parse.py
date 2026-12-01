@@ -202,6 +202,26 @@ def parse_replay(path, include_stats=True, game_events="full"):
     ``UnsupportedBuildError`` when the newest protocol cannot decode the body.
 
     ``timings`` maps stage names to milliseconds.
+
+    ``streams`` describes the optional game-event and message-event files.
+    The same object is stored on the result, on ``events``, and on
+    ``spatial`` when that blob is built. Each entry's ``status`` is:
+
+    - ``not_requested`` — ``include_stats`` is false, or ``game_events`` is ``off``
+    - ``absent`` — that file is not in the replay
+    - ``decoded`` — the stream was read to the end, including a genuinely empty one
+    - ``partial`` — at least one event was read, then decoding raised
+    - ``error`` — decoding raised before the first event
+
+    ``partial`` and ``error`` also set ``error`` to the exception class name.
+    The value does not include the message, chat, player identity, or replay
+    bytes. ``extras.derived`` is null unless the game stream is ``decoded``.
+    ``ping_count``, ``chat_count``, and ``ping_types`` are null unless both
+    streams are ``decoded``. ``pathMedianError`` and ``events.path_median_error``
+    are null unless the game stream is ``decoded``. A decoded empty stream is
+    a real zero. Empty command, ping, and chat lists are a measured zero only
+    in that case; otherwise they are a missing read or a retained prefix.
+    Tracker stats and talents are still returned when an optional stream fails.
     """
 
     if game_events not in ("full", "needed", "off"):
@@ -264,22 +284,31 @@ def parse_replay(path, include_stats=True, game_events="full"):
             if game_events == "off":
                 messages = []
                 decoded = ()
+                streams = _streams_not_requested()
             else:
-                started = time.perf_counter()
-                try:
-                    messages = list(replay.message_events())
-                except Exception:
-                    messages = []
-                timings["messages"] = _elapsed_ms(started)
-                try:
-                    if game_events == "needed":
-                        from .game_stream import SPATIAL_EVENT_NAMES
+                from .game_stream import read_stream
 
-                        decoded = replay.game_events(only=SPATIAL_EVENT_NAMES)
-                    else:
-                        decoded = replay.game_events()
-                except Exception:
-                    decoded = ()
+                started = time.perf_counter()
+                message_source, message_preset = _start_optional(
+                    replay.optional_file("replay.message.events"),
+                    replay.protocol.decode_replay_message_events,
+                )
+                message_rows, message_status = read_stream(message_source, message_preset)
+                messages = list(message_rows)
+                timings["messages"] = _elapsed_ms(started)
+                if game_events == "needed":
+                    from .game_decode import iter_game_events
+                    from .game_stream import SPATIAL_EVENT_NAMES
+
+                    def _decode_game(data, protocol=replay.protocol):
+                        return iter_game_events(protocol, data, SPATIAL_EVENT_NAMES)
+                else:
+                    _decode_game = replay.protocol.decode_replay_game_events
+                decoded, game_preset = _start_optional(
+                    replay.optional_file("replay.game.events"),
+                    _decode_game,
+                )
+                streams = {"game": game_preset, "messages": message_status}
             timed = _TimedEvents(decoded)
             started = time.perf_counter()
             match_events, spatial = build_detail(
@@ -289,13 +318,20 @@ def parse_replay(path, include_stats=True, game_events="full"):
                 timed,
                 gates_loop=gates_loop,
                 include_spatial=game_events != "off",
+                streams=streams,
             )
             spent = _elapsed_ms(started)
             timings["game_events"] = timed.milliseconds
             timings["spatial_extract"] = max(0, spent - timed.milliseconds)
         else:
+            streams = _streams_not_requested()
+            match_events = {"streams": streams}
             for player in players:
                 player["talents"] = []
+                extras = player.setdefault("extras", {})
+                extras["ping_count"] = None
+                extras["chat_count"] = None
+                extras["ping_types"] = None
         random_value = _init_random_value(initdata)
         description = initdata["m_syncLobbyState"]["m_gameDescription"]
         amm_id = description["m_gameOptions"].get("m_ammId")
@@ -327,6 +363,7 @@ def parse_replay(path, include_stats=True, game_events="full"):
             "duration_s": _duration_s(replay.header),
             "winner_team": _winner_team(players),
             "draft": draft,
+            "streams": streams,
             "events": match_events,
             "spatial": spatial,
             "players": players,
@@ -336,6 +373,29 @@ def parse_replay(path, include_stats=True, game_events="full"):
 
 def _elapsed_ms(started):
     return int((time.perf_counter() - started) * 1000)
+
+
+def _streams_not_requested():
+    return {
+        "game": {"status": "not_requested"},
+        "messages": {"status": "not_requested"},
+    }
+
+
+def _start_optional(data, decode):
+    """Open one optional file that was already read.
+
+    ``None`` means the archive has no such file. A decoder that raises while
+    it is being constructed failed before any event. A live iterator's status
+    is decided later, while it is consumed.
+    """
+
+    if data is None:
+        return [], {"status": "absent"}
+    try:
+        return decode(data), None
+    except Exception as exc:
+        return [], {"status": "error", "error": type(exc).__name__}
 
 
 class _TimedEvents:
