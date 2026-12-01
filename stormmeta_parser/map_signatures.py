@@ -1,8 +1,12 @@
-"""Typed map signatures and an audit-only lookup.
+"""Typed map signatures, and the lookup ``parse_replay`` uses for them.
 
-``resolve_map`` still decides the parser's map fields. This module does not
-add ``inferred`` and does not change any emitted field. ``infer_map`` is a
-pure lookup: one catalog map, or none.
+``resolve_map`` still decides ``verified`` and ``conflict``. When its result
+is ``unknown`` or ``ambiguous`` and ``infer_map`` returns one catalog map,
+``apply_inferred_map`` emits that map with ``map_resolution`` ``inferred``
+and ``map_inferred_from`` set to the sorted markers that matched. No match
+leaves the result exactly as ``resolve_map`` wrote it.
+
+``infer_map`` is a pure lookup: one catalog map, or none.
 
 Sizes are ``GameStart`` ``MapSizeX`` / ``MapSizeY``. On every committed
 fixture they match heroes-data2 ``mapSize`` for gamestrings 2.55.16.97039,
@@ -436,6 +440,56 @@ def infer_map(map_size, markers):
     return None
 
 
+def _inferred_from(entry, map_size, markers):
+    """Sorted markers that selected ``entry``.
+
+    The list is the signature markers that were observed (``stat:`` and
+    ``unit:``). ``size:WxH`` is included when the observed size equals the
+    signature size. The server stores this list as ``map_inferred_from``.
+    """
+
+    matched = list(entry.markers & _as_markers(markers))
+    observed = _as_size(map_size)
+    if entry.map_size is not None and observed == entry.map_size:
+        matched.append("size:%dx%d" % (observed[0], observed[1]))
+    matched.sort()
+    return matched
+
+
+# Resolutions ``resolve_map`` leaves without one catalog map. ``verified``
+# and ``conflict`` are never replaced.
+_UNRESOLVED = frozenset({"unknown", "ambiguous"})
+
+
+def apply_inferred_map(fields, map_size, markers):
+    """Fill one catalog map when ``resolve_map`` did not.
+
+    ``verified`` and ``conflict`` are returned as given. Zero matches and
+    two or more matches are returned as given, with no ``map_inferred_from``
+    key. One match sets the catalog name and id, ``map_resolution`` to
+    ``inferred``, and ``map_inferred_from`` to the sorted matched markers.
+    ``map_localized`` and ``map_token`` stay as ``resolve_map`` left them.
+    """
+
+    if fields.get("map_resolution") not in _UNRESOLVED:
+        return fields
+    inferred = infer_map(map_size, markers)
+    if inferred is None:
+        return fields
+    name = _NAMES.get(inferred.map_id)
+    if not isinstance(name, str) or not name:
+        return fields
+    evidence = _inferred_from(inferred, map_size, markers)
+    if not evidence:
+        return fields
+    updated = dict(fields)
+    updated["map"] = name
+    updated["map_id"] = inferred.map_id
+    updated["map_resolution"] = "inferred"
+    updated["map_inferred_from"] = evidence
+    return updated
+
+
 def _objective_names(events):
     names = []
     for row in events.get("objectives") or ():
@@ -458,6 +512,24 @@ def _unit_names(spatial):
         if isinstance(name, str) and name:
             names.append(name)
     return names
+
+
+def detail_observation(events, spatial):
+    """``(map_size, markers)`` from a ``parse_replay`` digest.
+
+    ``events`` is the match digest (``objectives`` and ``map_size``).
+    ``spatial`` is the unit log, or ``None`` when game events were not
+    read. A missing size or an empty marker set stays unknown.
+    """
+
+    event_obj = events if isinstance(events, dict) else {}
+    return (
+        _size_value(event_obj),
+        markers_from_parts(
+            _objective_names(event_obj),
+            _unit_names(spatial if isinstance(spatial, dict) else None),
+        ),
+    )
 
 
 def markers_from_parts(objective_names, unit_names):

@@ -341,13 +341,17 @@ def parse_replay(path, include_stats=True, game_events="full"):
         amm_id = description["m_gameOptions"].get("m_ammId")
         game_mode = GAME_MODES.get(amm_id, "Custom/unknown")
         draft_attr = _draft_attr(attributes)
+        from .map_signatures import apply_inferred_map, detail_observation
         from .maps import map_fields, map_token_from_events
 
         fields = map_fields(
             text(details["m_title"]) or "",
             map_token_from_events(events),
         )
-        return {
+        if fields["map_resolution"] in ("unknown", "ambiguous"):
+            size, markers = detail_observation(match_events, spatial)
+            fields = apply_inferred_map(fields, size, markers)
+        result = {
             "file": replay.path.name,
             "fingerprint": fingerprint_from_values(_player_toon_ids(details), random_value),
             "map": fields["map"],
@@ -375,6 +379,9 @@ def parse_replay(path, include_stats=True, game_events="full"):
             "players": players,
             "timings": timings,
         }
+        if "map_inferred_from" in fields:
+            result["map_inferred_from"] = fields["map_inferred_from"]
+        return result
 
 
 def _elapsed_ms(started):

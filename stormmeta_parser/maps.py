@@ -31,6 +31,10 @@ Anything else is not a verified catalog battleground. The title stays in
 identify two different known battlegrounds, so ``map`` and ``map_id`` are null.
 ``unknown`` means the title matched no catalog map; ``map`` stays that
 title, and ``map_id`` is the raw token when one was present.
+
+``map_fields`` is this decision only. ``parse_replay`` may replace
+``unknown`` or ``ambiguous`` with ``inferred`` when one map signature
+matches. ``verified`` and ``conflict`` stay as they are here.
 """
 
 import json
