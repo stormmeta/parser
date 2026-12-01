@@ -1,7 +1,8 @@
-"""Catalog integrity and audit-only map inference.
+"""Catalog integrity and inferred map output.
 
-Parser output is not under test here except to show this step does not emit
-``inferred``. Committed replays are the public fixtures already in the tree.
+Committed replays are the public fixtures already in the tree. Those
+fixtures resolve to ``verified``, so their parse output does not gain
+``inferred``.
 """
 
 import json
@@ -11,12 +12,15 @@ from pathlib import Path
 
 from stormmeta_parser.map_signatures import (
     SIGNATURES,
+    apply_inferred_map,
     audit_observation,
     audit_parsed,
     audit_replay,
     catalog_ids,
+    detail_observation,
     infer_map,
 )
+from stormmeta_parser.maps import map_fields
 from stormmeta_parser.parse import parse_replay
 
 REPLAY_DIR = Path(__file__).resolve().parent / "fixtures" / "replays"
@@ -157,13 +161,196 @@ def test_stored_parse_without_players_audits():
     assert "players" not in report
 
 
-def test_parse_output_is_unchanged():
-    path = next(REPLAY_DIR.glob("*.stormreplay"))
-    parsed = parse_replay(path, game_events="off")
-    assert parsed["map_resolution"] in {"verified", "unknown", "ambiguous", "conflict"}
-    assert parsed["map_resolution"] != "inferred"
-    assert "map_inferred_from" not in parsed
-    assert "infer_map" not in parsed
+def test_unknown_with_one_signature_is_inferred():
+    fields = map_fields("Not A Map", "CustomMap")
+    assert fields["map_resolution"] == "unknown"
+    got = apply_inferred_map(
+        fields,
+        (256, 216),
+        {"stat:TributeCollected", "stat:EndOfGameRegenMasterStacks", "unit:NotAMarker"},
+    )
+    assert got is not fields
+    assert fields["map_resolution"] == "unknown"
+    assert got["map"] == "Cursed Hollow"
+    assert got["map_id"] == "CursedHollow"
+    assert got["map_resolution"] == "inferred"
+    assert got["map_localized"] == "Not A Map"
+    assert got["map_token"] == "CustomMap"
+    assert got["map_inferred_from"] == ["size:256x216", "stat:TributeCollected"]
+
+
+def test_unknown_with_a_unit_marker_is_inferred():
+    fields = map_fields("Not A Map", None)
+    got = apply_inferred_map(fields, {"x": 256, "y": 232}, ["unit:Boat", "unit:NotAMarker"])
+    assert got["map"] == "Blackheart's Revenge"
+    assert got["map_id"] == "DockEscort"
+    assert got["map_resolution"] == "inferred"
+    assert got["map_localized"] == "Not A Map"
+    assert got["map_token"] is None
+    assert got["map_inferred_from"] == ["size:256x232", "unit:Boat"]
+
+
+def test_ambiguous_with_one_signature_is_inferred():
+    fields = map_fields("Not A Real Battleground", "CursedHollow")
+    assert fields["map"] is None
+    assert fields["map_resolution"] == "ambiguous"
+    got = apply_inferred_map(
+        fields,
+        {"x": 256, "y": 216},
+        ["stat:RavenCurseActivated", "stat:TributeCollected"],
+    )
+    assert got["map"] == "Cursed Hollow"
+    assert got["map_id"] == "CursedHollow"
+    assert got["map_resolution"] == "inferred"
+    assert got["map_localized"] == "Not A Real Battleground"
+    assert got["map_token"] == "CursedHollow"
+    assert got["map_inferred_from"] == [
+        "size:256x216",
+        "stat:RavenCurseActivated",
+        "stat:TributeCollected",
+    ]
+
+
+def test_unknown_size_infers_from_the_marker_alone():
+    fields = map_fields("Not A Map", None)
+    got = apply_inferred_map(fields, None, {"stat:TributeCollected"})
+    assert got["map_resolution"] == "inferred"
+    assert got["map_id"] == "CursedHollow"
+    assert got["map_inferred_from"] == ["stat:TributeCollected"]
+
+
+def test_verified_and_conflict_are_not_overridden():
+    verified = map_fields("Infernal Shrines", "Shrines")
+    assert verified["map_resolution"] == "verified"
+    got = apply_inferred_map(verified, (256, 216), {"stat:TributeCollected"})
+    assert got is verified
+    assert got["map"] == "Infernal Shrines"
+    assert got["map_id"] == "Shrines"
+    assert "map_inferred_from" not in got
+
+    conflict = map_fields("Alterac Pass", "Shrines")
+    assert conflict["map_resolution"] == "conflict"
+    got = apply_inferred_map(
+        conflict,
+        (248, 208),
+        {"stat:Infernal Shrine Captured", "stat:Punisher Killed"},
+    )
+    assert got is conflict
+    assert got["map"] is None
+    assert got["map_id"] is None
+    assert got["map_resolution"] == "conflict"
+    assert "map_inferred_from" not in got
+
+
+def test_no_signature_match_leaves_the_result_unchanged():
+    unknown = map_fields("Not A Map", "CustomMap")
+    assert apply_inferred_map(unknown, (256, 216), ()) is unknown
+    assert apply_inferred_map(unknown, (256, 216), {"stat:EndOfGameRegenMasterStacks"}) is unknown
+    assert apply_inferred_map(unknown, (1, 1), {"stat:TributeCollected"}) is unknown
+    both = {"stat:TributeCollected", "stat:Altar Captured"}
+    assert apply_inferred_map(unknown, None, both) is unknown
+    assert unknown["map"] == "Not A Map"
+    assert unknown["map_id"] == "CustomMap"
+    assert unknown["map_resolution"] == "unknown"
+    assert "map_inferred_from" not in unknown
+
+    ambiguous = map_fields("Not A Real Battleground", "CursedHollow")
+    assert apply_inferred_map(ambiguous, (256, 216), ()) is ambiguous
+    assert ambiguous["map"] is None
+    assert ambiguous["map_id"] is None
+    assert ambiguous["map_resolution"] == "ambiguous"
+    assert "map_inferred_from" not in ambiguous
+
+
+def test_detail_observation_reads_the_digest_shape():
+    events = {
+        "map_size": {"x": 256, "y": 216},
+        "objectives": [
+            {"name": "TributeCollected"},
+            {"name": "EndOfGameRegenMasterStacks"},
+        ],
+    }
+    spatial = {"unitEvents": [{"type": "SoulEater"}, {"type": ""}]}
+    size, markers = detail_observation(events, spatial)
+    assert size == {"x": 256, "y": 216}
+    assert markers == {
+        "stat:TributeCollected",
+        "stat:EndOfGameRegenMasterStacks",
+        "unit:SoulEater",
+    }
+    assert detail_observation({"streams": {}}, None) == (None, frozenset())
+
+
+def test_committed_fixtures_do_not_emit_inferred():
+    paths = sorted(REPLAY_DIR.glob("*.stormreplay"))
+    assert len(paths) == 10
+    for path in paths:
+        parsed = parse_replay(path, game_events="off")
+        assert parsed["map_resolution"] == "verified"
+        assert "map_inferred_from" not in parsed
+        assert "infer_map" not in parsed
+
+
+def _cursed_hollow_replay():
+    catalog = json.loads((REPLAY_DIR.parent / "results.json").read_text(encoding="utf-8"))
+    case = next(item for item in catalog["replays"] if item["map"] == "Cursed Hollow")
+    return REPLAY_DIR / case["file"]
+
+
+def test_parse_infers_when_resolve_map_is_unknown_or_ambiguous(monkeypatch):
+    from stormmeta_parser import maps
+
+    path = _cursed_hollow_replay()
+    baseline = parse_replay(path, game_events="off")
+    assert baseline["map_resolution"] == "verified"
+    assert baseline["map_id"] == "CursedHollow"
+    assert "map_inferred_from" not in baseline
+
+    real = maps.map_fields
+
+    def as_resolution(resolution):
+        def fake(title, token):
+            fields = real(title, token)
+            if resolution == "unknown":
+                return {
+                    **fields,
+                    "map": fields["map_localized"],
+                    "map_id": fields["map_token"],
+                    "map_resolution": "unknown",
+                }
+            return {**fields, "map": None, "map_id": None, "map_resolution": resolution}
+
+        return fake
+
+    monkeypatch.setattr(maps, "map_fields", as_resolution("unknown"))
+    unknown = parse_replay(path, game_events="off")
+    assert unknown["map"] == "Cursed Hollow"
+    assert unknown["map_id"] == "CursedHollow"
+    assert unknown["map_resolution"] == "inferred"
+    assert unknown["map_localized"] == baseline["map_localized"]
+    assert unknown["map_token"] == baseline["map_token"]
+    assert unknown["map_inferred_from"] == sorted(unknown["map_inferred_from"])
+    assert "size:256x216" in unknown["map_inferred_from"]
+    assert "stat:TributeCollected" in unknown["map_inferred_from"]
+    assert "stat:EndOfGameRegenMasterStacks" not in unknown["map_inferred_from"]
+
+    monkeypatch.setattr(maps, "map_fields", as_resolution("ambiguous"))
+    ambiguous = parse_replay(path, game_events="off")
+    assert ambiguous["map_resolution"] == "inferred"
+    assert ambiguous["map_id"] == "CursedHollow"
+    assert ambiguous["map"] == "Cursed Hollow"
+    assert ambiguous["map_localized"] == baseline["map_localized"]
+    assert ambiguous["map_token"] == baseline["map_token"]
+    assert ambiguous["map_inferred_from"] == unknown["map_inferred_from"]
+
+    monkeypatch.setattr(maps, "map_fields", as_resolution("conflict"))
+    conflict = parse_replay(path, game_events="off")
+    assert conflict["map"] is None
+    assert conflict["map_id"] is None
+    assert conflict["map_resolution"] == "conflict"
+    assert conflict["map_localized"] == baseline["map_localized"]
+    assert conflict["map_token"] == baseline["map_token"]
+    assert "map_inferred_from" not in conflict
 
 
 def test_committed_fixtures_infer_the_verified_map_or_nothing():
