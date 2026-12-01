@@ -14,49 +14,18 @@ concurrency:
 jobs:
   propose:
     if: >-
-      vars.SERVER_PARSER_PROPOSALS_ENABLED == 'true' &&
-      github.repository == 'stormmeta/parser' && github.repository_id == '1418064521' &&
-      github.event.action == 'published' && !github.event.release.draft && !github.event.release.prerelease
-    # Enable only after the environment restricts access to trusted release tags.
-    # The signing key belongs only in that environment, never in general PR jobs.
+      vars.SERVER_PARSER_PROPOSALS_ENABLED == 'true' && github.repository_id == '1418064521' &&
+      !github.event.release.draft && !github.event.release.prerelease
+    # A thin trigger. The pinned server helper owns the release checks: latest
+    # stable release, tag-to-commit, and commit on parser main. It runs them
+    # before any server write. The `if` above and the environment, which only
+    # admits v*.*.* tags, gate the App key before it is used.
     environment: server-parser-release
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      SERVER_HELPER_SHA: 0ffdb1b0d07d5905e6e78727836b2b799d336e25
+      SERVER_HELPER_SHA: 3971f894a0b5cced1d62300e2f7aa96e93417542
     steps:
-      - name: Verify the canonical release using the parser job identity
-        id: release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          api=repos/stormmeta/parser
-          # The list endpoint also works before the first release. A 404 from
-          # releases/latest cannot distinguish no release from denied access.
-          count=$(gh api "$api/releases" --jq 'length')
-          main=$(gh api "$api/git/ref/heads/main" --jq '.object.sha')
-          echo "Parser reads succeeded: first page $count releases, main $main"
-          jq -e '.repository.id == 1418064521 and .repository.full_name == "stormmeta/parser"
-            and .action == "published" and .release.draft == false and .release.prerelease == false
-            and (.release.published_at | type == "string")' "$GITHUB_EVENT_PATH" >/dev/null
-          id=$(jq -er '.release.id | numbers | select(. > 0)' "$GITHUB_EVENT_PATH")
-          tag=$(jq -er '.release.tag_name | select(length > 0)' "$GITHUB_EVENT_PATH")
-          [[ "$GITHUB_REF" == "refs/tags/$tag" && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
-          latest=$(gh api "$api/releases/latest" --jq '.id')
-          test "$latest" = "$id"
-          encoded=$(jq -rn --arg tag "$tag" '$tag | @uri')
-          target=$(gh api "$api/git/ref/tags/$encoded" --jq '.object')
-          while [[ $(jq -r '.type' <<<"$target") == tag ]]; do
-            object=$(jq -er '.sha | select(test("^[0-9a-f]{40}$"))' <<<"$target")
-            target=$(gh api "$api/git/tags/$object" --jq '.object')
-          done
-          jq -e --arg sha "$GITHUB_SHA" '.type == "commit" and .sha == $sha' <<<"$target" >/dev/null
-          base=$(gh api "$api/compare/$GITHUB_SHA...$main" --jq '.merge_base_commit.sha')
-          test "$base" = "$GITHUB_SHA"
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-
       - name: Issue a short-lived server-only proposal token
         id: writer
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
@@ -83,10 +52,5 @@ jobs:
         env:
           PARSER_READ_TOKEN: ${{ github.token }}
           SERVER_PROPOSAL_TOKEN: ${{ steps.writer.outputs.token }}
-          RELEASE_ID: ${{ steps.release.outputs.id }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$SERVER_HELPER_SHA"
-          GH_TOKEN="$SERVER_PROPOSAL_TOKEN" gh api repos/stormmeta/server/git/ref/heads/main --jq '.object.sha'
-          GH_TOKEN="$SERVER_PROPOSAL_TOKEN" gh api 'repos/stormmeta/server/pulls?state=open&per_page=1' --jq 'length'
-          python3 -m scripts.ci.propose_parser_release --release-id "$RELEASE_ID" --parser-sha "$GITHUB_SHA" --propose
+          RELEASE_ID: ${{ github.event.release.id }}
+        run: python3 -m scripts.ci.propose_parser_release --release-id "$RELEASE_ID" --parser-sha "$GITHUB_SHA" --propose
