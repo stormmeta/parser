@@ -146,6 +146,17 @@ pytest
 
 `tests/fixtures/replays` holds 10 replays. `tests/fixtures/results.json` is the expected metadata, fingerprint, and score lines. GitHub Actions runs the same `pytest` on Python 3.12 after `pip install -e vendor/heroprotocol -e ".[test]"`, for pushes to `main` and pull requests, on a GitHub-hosted `ubuntu-24.04` runner.
 
+## Releases
+
+The version lives only in `stormmeta_parser/__init__.py` (`__version__`). `pyproject.toml` reads it from there.
+
+`.github/workflows/release.yml` publishes releases after green CI on `main`. A release takes two green runs:
+
+1. A commit that changes `stormmeta_parser/`, `vendor/heroprotocol/` or `pyproject.toml` since the latest `vX.Y.Z` tag gets a patch bump commit on top of it.
+2. The bump commit gets tag `vX.Y.Z` and a published release. That release opens the server bump PR through `propose-server-release.yml`.
+
+Changes to only Markdown, `tests/`, `.github/` or `scripts/` do not release. Writes run only when the repository variable `PARSER_AUTO_RELEASE_ENABLED` is `true`. To see what a commit would do, run `python3 scripts/ci/release.py decide --sha <full sha>` in a checkout with tags.
+
 ## Vendored heroprotocol
 
 `vendor/heroprotocol` is Blizzard's MIT-licensed Heroes of the Storm replay decoder. StormMeta patches only `heroprotocol/versions/__init__.py`:
