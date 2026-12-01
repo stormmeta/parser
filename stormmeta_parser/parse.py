@@ -211,7 +211,7 @@ def parse_replay(path, include_stats=True, game_events="full"):
     - ``absent`` — that file is not in the replay
     - ``decoded`` — the stream was read to the end, including a genuinely empty one
     - ``partial`` — at least one event was read, then decoding raised
-    - ``error`` — decoding raised before the first event
+    - ``error`` — the archive could not read the file, or decoding raised before the first event
 
     ``partial`` and ``error`` also set ``error`` to the exception class name.
     The value does not include the message, chat, player identity, or replay
@@ -289,9 +289,11 @@ def parse_replay(path, include_stats=True, game_events="full"):
                 from .game_stream import read_stream
 
                 started = time.perf_counter()
+                message_bytes, message_read_error = replay.read_optional("replay.message.events")
                 message_source, message_preset = _start_optional(
-                    replay.optional_file("replay.message.events"),
+                    message_bytes,
                     replay.protocol.decode_replay_message_events,
+                    message_read_error,
                 )
                 message_rows, message_status = read_stream(message_source, message_preset)
                 messages = list(message_rows)
@@ -304,9 +306,11 @@ def parse_replay(path, include_stats=True, game_events="full"):
                         return iter_game_events(protocol, data, SPATIAL_EVENT_NAMES)
                 else:
                     _decode_game = replay.protocol.decode_replay_game_events
+                game_bytes, game_read_error = replay.read_optional("replay.game.events")
                 decoded, game_preset = _start_optional(
-                    replay.optional_file("replay.game.events"),
+                    game_bytes,
                     _decode_game,
+                    game_read_error,
                 )
                 streams = {"game": game_preset, "messages": message_status}
             timed = _TimedEvents(decoded)
@@ -382,14 +386,17 @@ def _streams_not_requested():
     }
 
 
-def _start_optional(data, decode):
+def _start_optional(data, decode, read_error=None):
     """Open one optional file that was already read.
 
-    ``None`` means the archive has no such file. A decoder that raises while
-    it is being constructed failed before any event. A live iterator's status
-    is decided later, while it is consumed.
+    ``read_error`` is the exception class name when the archive read failed.
+    ``None`` data with no read error means the archive has no such file. A
+    decoder that raises while it is being constructed failed before any
+    event. A live iterator's status is decided later, while it is consumed.
     """
 
+    if read_error is not None:
+        return [], {"status": "error", "error": read_error}
     if data is None:
         return [], {"status": "absent"}
     try:

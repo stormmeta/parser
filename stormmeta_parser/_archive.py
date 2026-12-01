@@ -107,10 +107,27 @@ class ReplaySource:
 
         return iter_game_events(self.protocol, data, only)
 
-    def optional_file(self, name):
-        """Raw MPQ file bytes, or None when the replay does not contain it."""
+    def read_optional(self, name):
+        """Bytes of one optional MPQ file, and the archive error class.
+
+        ``(None, None)`` means the replay has no such file. ``(data, None)``
+        is a successful read. ``(None, error)`` means the file could not be
+        read; ``error`` is the exception class only, with no message.
+        """
 
         try:
-            return self.archive.read_file(name)
-        except Exception:
+            return self.archive.read_file(name), None
+        except Exception as exc:
+            return None, type(exc).__name__
+
+    def optional_file(self, name):
+        """Raw MPQ file bytes, or None when the file is missing or unreadable.
+
+        A failed read and a missing file both return None. Stream status uses
+        ``read_optional`` so those two outcomes stay distinct.
+        """
+
+        data, error = self.read_optional(name)
+        if error is not None:
             return None
+        return data

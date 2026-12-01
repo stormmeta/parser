@@ -63,14 +63,14 @@ def _prefix(path, name, size):
 
 
 def _replace_files(monkeypatch, **files):
-    original = ReplaySource.optional_file
+    original = ReplaySource.read_optional
 
-    def optional_file(self, name):
+    def read_optional(self, name):
         if name in files:
-            return files[name]
+            return files[name], None
         return original(self, name)
 
-    monkeypatch.setattr(ReplaySource, "optional_file", optional_file)
+    monkeypatch.setattr(ReplaySource, "read_optional", read_optional)
 
 
 def test_partial_prefix_matches_a_clean_read_of_the_same_event():
@@ -215,6 +215,49 @@ def test_full_decode_of_a_short_game_prefix_is_partial(replay_path, full_parse, 
     parsed = parse_replay(replay_path)
     assert parsed["streams"]["game"] == {"status": "partial", "error": "TruncatedError"}
     assert parsed["players"][0]["extras"]["derived"]["apm"] is None
+    assert _scoreboard(parsed) == _scoreboard(full_parse)
+    _bounded(parsed["streams"])
+
+
+def _raise_archive_read(monkeypatch, names):
+    import zlib
+
+    from mpyq import MPQArchive
+
+    original = MPQArchive.read_file
+    failed = set(names)
+
+    def read_file(self, filename, force_decompress=False):
+        if filename in failed:
+            raise zlib.error("compressed data ended")
+        return original(self, filename, force_decompress)
+
+    monkeypatch.setattr(MPQArchive, "read_file", read_file)
+    return zlib.error.__name__
+
+
+def test_corrupt_game_archive_is_an_error_not_a_missing_file(replay_path, full_parse, monkeypatch):
+    error_name = _raise_archive_read(monkeypatch, {"replay.game.events"})
+    parsed = parse_replay(replay_path)
+    assert parsed["streams"]["game"] == {"status": "error", "error": error_name}
+    assert parsed["streams"]["messages"]["status"] == "decoded"
+    assert "compressed" not in repr(parsed["streams"])
+    assert parsed["spatial"]["commands"] == []
+    assert parsed["players"][0]["extras"]["derived"]["apm"] is None
+    assert parsed["players"][0]["extras"]["ping_count"] is None
+    assert _scoreboard(parsed) == _scoreboard(full_parse)
+    _bounded(parsed["streams"])
+
+
+def test_corrupt_message_archive_is_an_error_not_a_missing_file(replay_path, full_parse, monkeypatch):
+    error_name = _raise_archive_read(monkeypatch, {"replay.message.events"})
+    parsed = parse_replay(replay_path)
+    assert parsed["streams"]["messages"] == {"status": "error", "error": error_name}
+    assert parsed["streams"]["game"]["status"] == "decoded"
+    assert "compressed" not in repr(parsed["streams"])
+    assert isinstance(parsed["players"][0]["extras"]["derived"]["apm"], int)
+    assert parsed["players"][0]["extras"]["ping_count"] is None
+    assert parsed["players"][0]["extras"]["chat_count"] is None
     assert _scoreboard(parsed) == _scoreboard(full_parse)
     _bounded(parsed["streams"])
 
