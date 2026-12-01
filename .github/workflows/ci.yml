@@ -76,3 +76,7 @@ jobs:
           python -m pip install -e vendor/heroprotocol -e ".[test]"
       - name: Test
         run: python -m pytest
+      # Release tooling tests live beside the script, outside tests/, which the
+      # server's wheel build runs against the installed package.
+      - name: Test release tooling
+        run: python -m pytest scripts/ci/test_release.py
