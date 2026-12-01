@@ -5,9 +5,9 @@ StormMeta Heroes of the Storm replay parser
 
 Reads a `.StormReplay` file with the vendored [heroprotocol](vendor/heroprotocol) decoder and returns JSON-safe match metadata, a stable fingerprint, and end-of-game score stats.
 
-## Production source baseline
+## How the server uses this parser
 
-The parser package and Blizzard decoder in this checkout are synchronized to Storm Meta server commit `5d792190b2eaa54ebbb942a76ea3b9aa087a7e58` (`vendor/parser` tree `b42cc75a8c91a1b24d4c6689571c8489ef807be8`). This import is the first stage of [parser #12](https://github.com/stormmeta/parser/issues/12). It does not switch the server to this repository yet; that change needs a separate pinned build and parity check. The replay files in this repository are unchanged.
+This repository is the only source of the parser that the Storm Meta server ships. The server pins one released commit in its `requirements-parser.txt`, with wheel and archive hashes, and builds its image from that pin. A green release-worthy merge here opens the server bump PR automatically. See [Releases](#releases).
 
 ## Install
 

@@ -32,35 +32,6 @@ jobs:
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
     steps:
-      - name: Verify release list and main with the parser CI identity
-        if: github.event_name == 'pull_request' && contains(github.event.pull_request.body, '<!-- verify-parser-release-reader -->')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 -I - <<'PY'
-          import json
-          import os
-          import re
-          import urllib.request
-
-          def read(path):
-              request = urllib.request.Request("https://api.github.com/repos/stormmeta/parser/" + path,
-                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
-              with urllib.request.urlopen(request, timeout=20) as response:
-                  if response.status != 200:
-                      raise RuntimeError(f"GET {path} returned {response.status}")
-                  return json.load(response)
-
-          releases = read("releases")
-          if not isinstance(releases, list):
-              raise ValueError("expected a list of canonical releases")
-          sha = read("git/ref/heads/main")["object"]["sha"]
-          if not re.fullmatch(r"[0-9a-f]{40}", sha):
-              raise ValueError("expected parser main commit")
-          print(f"GET /repos/stormmeta/parser/releases: 200, first page {len(releases)} release(s)")
-          print(f"GET /repos/stormmeta/parser/git/ref/heads/main: 200, {sha}")
-          PY
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
