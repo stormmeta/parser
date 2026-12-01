@@ -6,7 +6,7 @@ import time
 
 from .fingerprint import _init_random_value, _player_toon_ids, fingerprint_from_values
 from ._archive import ReplaySource
-from .battlelobby import assign_party_ids, battletag_and_party
+from .battlelobby import assign_party_ids, battletag_matches
 from .errors import UnsupportedBuildError
 
 # HotS simulates 16 game loops per second. Duration is that length, 1 decimal.
@@ -195,8 +195,10 @@ def parse_replay(path, include_stats=True, game_events="full"):
 
     Talent picks, the draft, and score columns come from tracker events.
     Timelines and the spatial blob come from tracker plus game events.
-    Battletags and party come from the battlelobby blob. Account hero level
-    is attribute 4008. A build whose protocol file is missing fails with
+    Battletags and party come from the battlelobby blob. A display name
+    with more than one lobby record, or shared by more than one player
+    when a record exists, leaves both unknown. Account hero level is
+    attribute 4008. A build whose protocol file is missing fails with
     ``UnsupportedBuildError`` when the newest protocol cannot decode the body.
 
     ``timings`` maps stage names to milliseconds.
@@ -359,12 +361,34 @@ class _TimedEvents:
 
 
 def _attach_profile(players, attributes, battlelobby):
+    """Account hero level, battletag, and party.
+
+    One lobby record for one player is unchanged, including the display
+    name stored when the lobby has no tag. Two or more records for a name,
+    or one record shared by two or more players, leaves battletag and party
+    ``None`` instead of copying the first hit onto every player.
+    """
+
     levels = _account_hero_levels(attributes, len(players))
+    names = [player.get("name") or "" for player in players]
+    counts = {}
+    for name in names:
+        if name:
+            counts[name] = counts.get(name, 0) + 1
     party_keys = []
     for index, player in enumerate(players):
-        tag, party_key = battletag_and_party(battlelobby, player.get("name") or "")
+        name = names[index]
+        matches = battletag_matches(battlelobby, name)
         player["account_hero_level"] = levels[index]
-        player["battletag"] = tag or player.get("name")
+        if len(matches) == 1 and counts.get(name, 0) == 1:
+            tag, party_key = matches[0]
+            player["battletag"] = tag or player.get("name")
+        elif matches:
+            player["battletag"] = None
+            party_key = None
+        else:
+            player["battletag"] = player.get("name")
+            party_key = None
         party_keys.append(party_key)
     for player, party in zip(players, assign_party_ids(party_keys)):
         player["party"] = party
