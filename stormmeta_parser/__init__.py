@@ -11,4 +11,4 @@ __all__ = [
     "parse_replay",
 ]
 
-__version__ = "0.1.8"
+__version__ = "0.1.9"
