@@ -47,7 +47,7 @@ _MESSAGE_PING = "NNet.Game.SPingMessage"
 _STOP_LINKS = {23, 115}
 
 
-def collect_game_events(game_events, message_events, player_count):
+def collect_game_events(game_events, message_events, player_count, streams=None):
     commands = []
     target_points = []
     target_units = []
@@ -62,7 +62,11 @@ def collect_game_events(game_events, message_events, player_count):
     talent_clicks = []
     clicks = []
     orders = {slot: [] for slot in range(player_count)}
-    for event in _drain(game_events):
+    if streams is None:
+        streams = {}
+    game_rows, streams["game"] = read_stream(game_events, streams.get("game"))
+    message_rows, streams["messages"] = read_stream(message_events, streams.get("messages"))
+    for event in game_rows:
         kind = event.get("_event")
         loop = _loop(event)
         slot = _slot(event, player_count)
@@ -118,7 +122,7 @@ def collect_game_events(game_events, message_events, player_count):
         elif kind == _CLICK:
             index, recycle = split_unit_tag(event.get("m_unitTag"))
             clicks.append([loop, slot, index, recycle])
-    for event in _drain(message_events):
+    for event in message_rows:
         kind = event.get("_event")
         loop = _loop(event)
         slot = _slot(event, player_count)
@@ -143,6 +147,7 @@ def collect_game_events(game_events, message_events, player_count):
         "talentClicks": talent_clicks,
         "clicks": clicks,
         "abilityNames": ability_names(commands, keys),
+        "streams": streams,
         "_orders": orders,
     }
 
@@ -264,14 +269,40 @@ def _dedupe_chat(rows):
     return kept
 
 
-def _drain(events):
-    if events is None:
-        return
-    try:
-        for event in events:
-            yield event
-    except Exception:
-        return
+def read_stream(events, preset=None):
+    """Iterate one optional event stream and record whether the read finished.
+
+    The status dict is complete once the returned iterator is exhausted.
+    ``preset`` is used when the caller already knows the outcome, such as a
+    missing file. It is not a second read. ``partial`` means at least one
+    event was produced and then the decoder raised. ``error`` means it raised
+    before the first event. The ``error`` value is the exception class name
+    only.
+    """
+
+    status = {}
+
+    def _iterate():
+        if preset is not None:
+            status.update(preset)
+            if events:
+                yield from events
+            return
+        if events is None:
+            status.update({"status": "absent"})
+            return
+        saw = False
+        try:
+            for event in events:
+                saw = True
+                yield event
+        except Exception as exc:
+            failed = {"status": "partial" if saw else "error", "error": type(exc).__name__}
+            status.update(failed)
+            return
+        status.update({"status": "decoded"})
+
+    return _iterate(), status
 
 
 def _loop(event):
