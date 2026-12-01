@@ -1,6 +1,7 @@
 """Decode a .StormReplay into a JSON-safe match dict."""
 
 import datetime
+import re
 import time
 
 from .fingerprint import _init_random_value, _player_toon_ids, fingerprint_from_values
@@ -73,6 +74,7 @@ _EXTRACTED_STAT_KEYS = STAT_KEYS + EXTRA_STAT_KEYS
 # Attribute 4008 on a player's scope is the account hero level (mastery),
 # right-aligned in four characters. Scope id is the 1-based tracker player id.
 _ATTR_HERO_LEVEL = 4008
+_HERO_LEVEL_TEXT = re.compile(r"-?[0-9]+")
 
 
 def text(value):
@@ -369,6 +371,12 @@ def _attach_profile(players, attributes, battlelobby):
 
 
 def _account_hero_levels(attributes, count):
+    """Attribute 4008 per player as an int, or None when missing or malformed.
+
+    Only an optionally signed run of ASCII digits is a level. ``str.isdigit``
+    also accepts strings ``int`` rejects (``"--5"``, ``"²"``), which used to
+    fail the whole parse; those now give None for that player.
+    """
     scopes = attributes.get("scopes") or {}
     levels = []
     for index in range(count):
@@ -377,8 +385,8 @@ def _account_hero_levels(attributes, count):
         level = None
         if entries:
             raw = text(entries[0].get("value"))
-            if raw is not None and str(raw).strip().lstrip("-").isdigit():
-                level = int(str(raw).strip())
+            if raw is not None and _HERO_LEVEL_TEXT.fullmatch(raw.strip()):
+                level = int(raw.strip())
         levels.append(level)
     return levels
 
