@@ -20,23 +20,24 @@ _PARTY_FLAG = 0x10
 _PARTY_KEY_LEN = 8
 
 
-def battletag_and_party(blob, name):
-    """Return ``(battletag, party_key)``.
+def battletag_matches(blob, name):
+    """Every length-prefixed ``name#digits`` record, in blob order.
 
-    ``party_key`` is an opaque 8-byte token shared by party members, or
-    ``None`` when the player is solo or the lobby layout is not recognized.
-    ``battletag`` is ``None`` when this name is not in the lobby blob.
+    Each item is ``(battletag, party_key)``. An empty list means the name
+    is absent. More than one item means the display name is ambiguous.
     """
 
     if not blob or not name:
-        return None, None
+        return []
     needle = (name + "#").encode("utf-8")
+    name_len = len(name.encode("utf-8"))
+    found = []
     start = 0
     while True:
         index = blob.find(needle, start)
         if index < 0:
-            return None, None
-        matched = _DIGITS.match(blob, index + len(name.encode("utf-8")))
+            return found
+        matched = _DIGITS.match(blob, index + name_len)
         if matched is None:
             start = index + 1
             continue
@@ -45,7 +46,23 @@ def battletag_and_party(blob, name):
         if index == 0 or blob[index - 1] != encoded_len:
             start = index + 1
             continue
-        return tag, _party_key(blob, index - 1)
+        found.append((tag, _party_key(blob, index - 1)))
+        start = index + 1
+
+
+def battletag_and_party(blob, name):
+    """Return ``(battletag, party_key)`` for one unambiguous lobby record.
+
+    ``party_key`` is an opaque 8-byte token shared by party members, or
+    ``None`` when the player is solo or the lobby layout is not recognized.
+    Both values are ``None`` when ``name`` is absent or when two or more
+    length-prefixed records use it. The first record is not a guess.
+    """
+
+    matches = battletag_matches(blob, name)
+    if len(matches) != 1:
+        return None, None
+    return matches[0]
 
 
 def assign_party_ids(party_keys):
