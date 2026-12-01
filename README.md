@@ -146,6 +146,8 @@ pytest
 
 `tests/fixtures/replays` holds 10 replays. `tests/fixtures/results.json` is the expected metadata, fingerprint, and score lines. GitHub Actions runs the same `pytest` on Python 3.12 after `pip install -e vendor/heroprotocol -e ".[test]"`, for pushes to `main` and pull requests, on a GitHub-hosted `ubuntu-24.04` runner.
 
+Release tooling tests sit beside the script in `scripts/ci/test_release.py`, outside `tests/`, because the server's wheel build runs `tests/` against the installed package. Run them with `python -m pytest scripts/ci/test_release.py`. CI runs both.
+
 ## Releases
 
 The version lives only in `stormmeta_parser/__init__.py` (`__version__`). `pyproject.toml` reads it from there.
