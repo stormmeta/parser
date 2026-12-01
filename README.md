@@ -150,6 +150,10 @@ pytest
 
 Release tooling tests sit beside the script in `scripts/ci/test_release.py`, outside `tests/`, because the server's wheel build runs `tests/` against the installed package. Run them with `python -m pytest scripts/ci/test_release.py`. CI runs both.
 
+`python scripts/crossparse.py` checks the same cleared replays offline. It compares the server digest (`parse_replay` with `game_events` off) to the vendored heroprotocol overlap, and it records stock Blizzard's missing-protocol refusal and the Heroes.StormReplayParser 2.4.0 rules that these files can support. The JSON report uses case ids. It does not print player names, BattleTags, toon handles, replay ids, chat, or replay bytes. Body fields decoded with a fallback protocol are not labeled exact. ARAM, a missing lobby slot, and an unrecorded result are not in this fixture set; the report says so.
+
+A bounded smoke of that command, on these fixtures only, would be a separate workflow. It is not part of the pull-request pytest job.
+
 ## Releases
 
 The version lives only in `stormmeta_parser/__init__.py` (`__version__`). `pyproject.toml` reads it from there.
