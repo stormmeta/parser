@@ -301,18 +301,20 @@ def parse_replay(path, include_stats=True, game_events="full"):
         amm_id = description["m_gameOptions"].get("m_ammId")
         game_mode = GAME_MODES.get(amm_id, "Custom/unknown")
         draft_attr = _draft_attr(attributes)
-        from .maps import map_token_from_events, resolve_map
+        from .maps import map_fields, map_token_from_events
 
-        english_map, localized_map, map_id = resolve_map(
+        fields = map_fields(
             text(details["m_title"]) or "",
             map_token_from_events(events),
         )
         return {
             "file": replay.path.name,
             "fingerprint": fingerprint_from_values(_player_toon_ids(details), random_value),
-            "map": english_map,
-            "map_localized": localized_map,
-            "map_id": map_id,
+            "map": fields["map"],
+            "map_localized": fields["map_localized"],
+            "map_id": fields["map_id"],
+            "map_token": fields["map_token"],
+            "map_resolution": fields["map_resolution"],
             "date_utc": filetime_to_utc(details["m_timeUTC"]),
             "build": replay.build,
             "game_build": replay.game_build,

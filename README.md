@@ -114,6 +114,8 @@ Game mode comes from initdata `m_ammId`:
 
 Any other id, including a missing one, is `Custom/unknown`. Attribute 4010 is exposed as `draft_attr_4010` (`stan` standard, `drft` draft). `mode_confirmed` is true when Quick Match pairs with `stan`, or Storm League pairs with `drft`.
 
+`map` is the English catalog name, and `map_id` is the catalog id, only when `map_resolution` is `verified`. A tracker token shared by several battlegrounds (`CursedHollow`, `Volskaya`, `HauntedWoods`, `DeadmansHoldout`) is verified only when `m_title` matches one of those variants. Otherwise `map` and `map_id` are null and `map_resolution` is `ambiguous`. A title and a token that name two different catalog maps are `conflict`, also with null `map` and `map_id`. The replay title is always `map_localized`. The raw tracker token is `map_token`. Game mode does not choose a variant. `unknown` means the title matched no catalog map: `map` is that title, and `map_id` is the raw token or null, not a catalog id. Stats that bucket by map must use a `verified` result and must not treat `map_localized` as a catalog name.
+
 Stats, when requested, are the score-result subset: Takedowns, Deaths, SoloKill, Assists, Level, HeroDamage, SiegeDamage, StructureDamage, MinionDamage, Healing, SelfHealing, DamageTaken, DamageSoaked, ExperienceContribution, TimeSpentDead, MercCampCaptures, TownKills. `--no-stats` leaves the `stats` object off each player and does not decode tracker events.
 
 ### Python API
