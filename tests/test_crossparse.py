@@ -2,6 +2,8 @@
 
 import importlib.util
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -9,7 +11,13 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_SPEC = importlib.util.spec_from_file_location("crossparse", ROOT / "scripts" / "crossparse.py")
+SCRIPT = ROOT / "scripts" / "crossparse.py"
+# The server wheel test installs the package and runs pytest on tests/ with
+# only tests/ and stormmeta_parser/data mounted. scripts/ is not in that
+# tree. Missing the script has to skip collection, not raise FileNotFoundError.
+if not SCRIPT.is_file():
+    pytest.skip("scripts/crossparse.py is not in this tree", allow_module_level=True)
+_SPEC = importlib.util.spec_from_file_location("crossparse", SCRIPT)
 crossparse = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(crossparse)
 
@@ -154,3 +162,55 @@ def test_cli_prints_the_redacted_report_and_exits_zero():
     assert payload["unexpected"] == []
     assert payload["pins"]["stormmeta"]
     assert CATALOG["replays"][0]["players"][0]["name"] not in proc.stdout
+
+
+def test_collection_skips_when_the_script_is_not_mounted(tmp_path):
+    """tests/ and the package, without scripts/, skip this file instead of erroring.
+
+    The neighbor test is only there so pytest collects something else. The
+    server runs the whole tests directory. Pytest 9 exits 5 when a skipped
+    module is the only file it was given, which is not how that run works.
+    """
+    stage = tmp_path / "stage"
+    shutil.copytree(
+        ROOT / "stormmeta_parser",
+        stage / "stormmeta_parser",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+    copied_tests = stage / "tests"
+    copied_tests.mkdir()
+    shutil.copy2(Path(__file__), copied_tests / "test_crossparse.py")
+    (copied_tests / "test_neighbor.py").write_text(
+        "def test_neighbor():\n    assert True\n",
+        encoding="utf-8",
+    )
+    assert (stage / "stormmeta_parser" / "__init__.py").is_file()
+    assert not (stage / "scripts" / "crossparse.py").exists()
+
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    env.pop("PYTEST_ADDOPTS", None)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-m",
+            "pytest",
+            "-p",
+            "no:cacheprovider",
+            "-q",
+            "-rs",
+            str(copied_tests),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        cwd=stage,
+        env=env,
+    )
+    output = f"{proc.stdout}\n{proc.stderr}"
+    assert proc.returncode == 0, output
+    assert "scripts/crossparse.py is not in this tree" in output
+    assert "1 passed, 1 skipped" in output
+    assert "ERROR" not in output
