@@ -18,7 +18,7 @@ Storm Meta is a Heroes of the Storm replay stats system: a Windows uploader watc
 - The uploader should help users self-diagnose (copy-diagnostics style) rather than requiring command-line troubleshooting.
 - MIN_CLIENT_VERSION (forcing uploader updates) should only be raised for truly breaking changes. Flag bumps that aren't justified.
 - The server pins the parser to an exact commit with archive and wheel hashes. Flag changes that loosen the pin, skip hash checks, or let an untested parser reach production.
-- CI/workflow changes: flag anything that grants broader permissions, exposes secrets to forked PRs, or runs untrusted code on a self-hosted runner.
+- CI/workflow changes: flag anything that grants broader permissions, exposes secrets to forked PRs, or runs untrusted code on a self-hosted runner. Exception, approved by the owner on 2026-12-01 for stormmeta/server#89: the `report-failure` job in `.github/workflows/propose-server-release.yml` may grant its `GITHUB_TOKEN` job-level `contents: read` and `issues: write`, and nothing else, so a failed release proposal can open or update one issue in this repository. Do not flag that grant. Flag workflow-level `issues: write`, `issues: write` on the `propose` job, and any issue permission on the server proposal App token.
 
 ### How to report
 - Give every finding an ID (F1, F2, …), a severity (High / Medium / Low), the file and line, what's wrong, why it matters, and a concrete fix.
