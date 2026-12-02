@@ -335,6 +335,15 @@ def test_failure_condition_reaches_the_report_only_when_propose_failed(result, r
     assert report_job_runs(result, repository_ok=False) is False
 
 
+def test_reporter_is_checked_out_at_the_workflow_commit():
+    checkout = steps(job_block("report-failure"))[0]
+    assert checkout["name"] == "Check out the failure reporter"
+    joined = "\n".join(checkout["lines"])
+    assert "ref: ${{ github.workflow_sha }}" in joined
+    assert "github.sha" not in joined
+    assert "github.ref" not in joined
+
+
 def test_reporting_step_runs_whenever_the_failure_job_runs():
     reporting = steps(job_block("report-failure"))[1]
     assert reporting["name"] == "Open or comment on one tracking issue"

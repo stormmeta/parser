@@ -71,10 +71,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # This commit has the script. The release tag is GITHUB_REF, not HEAD.
+      # The workflow commit, not the release tag. The script reads the tag from
+      # GITHUB_REF. A tag can point at another commit, and this job can write issues.
       - name: Check out the failure reporter
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - name: Open or comment on one tracking issue
         shell: bash
