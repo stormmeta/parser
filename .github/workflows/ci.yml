@@ -3,15 +3,14 @@ name: CI
 # Main pushes and pull requests only, on Python 3.12, on a GitHub-hosted
 # runner. No job in this repository uses a self-hosted runner: the repository
 # is public, and GitHub advises against self-hosted runners on public
-# repositories.
+# repositories. No path filter: ruleset 28614406 requires the check named
+# `test` on every pull request to main and every push to main, including
+# documentation-only changes. The suite is about two minutes, so those
+# changes run the full tests.
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "**.md"
   pull_request:
-    paths-ignore:
-      - "**.md"
   workflow_dispatch:
 
 permissions:
