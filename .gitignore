@@ -218,3 +218,5 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Throwaway comment for the 0.5 ruleset gate test. Do not merge.
