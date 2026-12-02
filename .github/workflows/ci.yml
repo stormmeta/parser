@@ -50,4 +50,4 @@ jobs:
       # Release tooling tests live beside the script, outside tests/, which the
       # server's wheel build runs against the installed package.
       - name: Test release tooling
-        run: python -m pytest scripts/ci/test_release.py
+        run: python -m pytest scripts/ci/test_release.py scripts/ci/test_report_release_failure.py

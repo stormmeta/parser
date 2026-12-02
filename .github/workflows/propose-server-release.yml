@@ -54,3 +54,28 @@ jobs:
           SERVER_PROPOSAL_TOKEN: ${{ steps.writer.outputs.token }}
           RELEASE_ID: ${{ github.event.release.id }}
         run: python3 -m scripts.ci.propose_parser_release --release-id "$RELEASE_ID" --parser-sha "$GITHUB_SHA" --propose
+
+  # One issue in this repository when propose fails. This job's GITHUB_TOKEN
+  # can write issues here; the server App token cannot. Skipped and cancelled
+  # propose jobs stay quiet. failure() is on the job, not the step: a new
+  # job's status is success until one of its own steps fails, so a step-level
+  # failure() would skip the report.
+  report-failure:
+    needs: propose
+    if: failure() && needs.propose.result == 'failure' && github.repository_id == '1418064521'
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # This commit has the script. The release tag is GITHUB_REF, not HEAD.
+      - name: Check out the failure reporter
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open or comment on one tracking issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/report_release_failure.py
