@@ -7,6 +7,7 @@ on ``stormmeta/server`` only, so it cannot open a server issue.
 
 The release tag is ``GITHUB_REF`` (``refs/tags/vX.Y.Z``). It is not read from
 the checked-out commit. A tag that is not ``vX.Y.Z`` is reported by commit SHA.
+An existing issue or comment counts only when ``github-actions[bot]`` wrote it.
 """
 
 import json
@@ -22,6 +23,8 @@ ATTEMPT = re.compile(r"^[1-9]\d{0,3}$")
 RUN_ID = re.compile(r"^[1-9]\d{0,19}$")
 MARKER_PREFIX = "<!-- stormmeta-parser-release-failure:"
 MARKER_SUFFIX = " -->"
+REPORTER_LOGIN = "github-actions[bot]"
+REPORTER_TYPE = "Bot"
 
 
 def require_repo(repo):
@@ -112,8 +115,29 @@ def comment_body(identity, sha, run_url, attempt):
     )
 
 
+def trusted(author):
+    """True for issues and comments created by this workflow's ``GITHUB_TOKEN``."""
+    return (
+        isinstance(author, dict)
+        and author.get("login") == REPORTER_LOGIN
+        and author.get("type") == REPORTER_TYPE
+    )
+
+
+def author_from(item):
+    user = item.get("user")
+    if not isinstance(user, dict):
+        return {"login": "", "type": ""}
+    login = user.get("login")
+    kind = user.get("type")
+    return {
+        "login": login if isinstance(login, str) else "",
+        "type": kind if isinstance(kind, str) else "",
+    }
+
+
 def matches(issue, identity):
-    if "pull_request" in issue:
+    if "pull_request" in issue or not trusted(issue.get("author")):
         return False
     if issue.get("title") == issue_title(identity):
         return True
@@ -130,9 +154,17 @@ def choose_issue(issues, identity):
 
 
 def already_reported(issue, comments, line):
+    """True when this attempt is already on the automation's own issue.
+
+    ``issue`` is one ``matches`` accepted, so its body belongs to
+    ``github-actions[bot]``. A comment counts only when that bot wrote it.
+    """
     if line in (issue.get("body") or ""):
         return True
-    return any(line in (comment.get("body") or "") for comment in comments)
+    return any(
+        trusted(comment.get("author")) and line in (comment.get("body") or "")
+        for comment in comments
+    )
 
 
 def report(identity, sha, url, attempt, repo, github):
@@ -193,6 +225,7 @@ def parse_issues(payload):
             "title": item.get("title") or "",
             "state": item.get("state") or "",
             "body": item.get("body") or "",
+            "author": author_from(item),
         })
     return issues
 
@@ -202,7 +235,7 @@ def parse_comments(payload):
     for item in flatten_pages(payload):
         if not isinstance(item, dict) or type(item.get("id")) is not int:
             raise ValueError("comment was not an object")
-        comments.append({"body": item.get("body") or ""})
+        comments.append({"body": item.get("body") or "", "author": author_from(item)})
     return comments
 
 

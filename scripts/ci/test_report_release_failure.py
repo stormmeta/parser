@@ -18,6 +18,7 @@ REPO = "stormmeta/parser"
 URL = f"https://github.com/{REPO}/actions/runs/4242"
 WORKFLOW = (ROOT / ".github/workflows/propose-server-release.yml").read_text()
 TOKEN = "ghp_testtokenvalue"
+BOT = {"login": "github-actions[bot]", "type": "Bot"}
 
 
 class FakeGitHub:
@@ -37,12 +38,18 @@ class FakeGitHub:
     def create_issue(self, repo, title, body):
         self.calls.append(("create_issue", repo, title, body))
         number = max((issue["number"] for issue in self.issues), default=0) + 1
-        self.issues.append({"number": number, "title": title, "state": "open", "body": body})
+        self.issues.append({
+            "number": number,
+            "title": title,
+            "state": "open",
+            "body": body,
+            "author": dict(BOT),
+        })
         return number
 
     def comment(self, repo, number, body):
         self.calls.append(("comment", repo, number, body))
-        self.comments.setdefault(number, []).append({"body": body})
+        self.comments.setdefault(number, []).append({"body": body, "author": dict(BOT)})
 
     def reopen_issue(self, repo, number):
         self.calls.append(("reopen", repo, number))
@@ -139,7 +146,13 @@ def test_a_later_attempt_comments_on_the_same_issue():
 
 
 def test_a_closed_issue_is_reopened_instead_of_duplicated():
-    github = FakeGitHub([{"number": 7, "title": report.issue_title("v0.1.7"), "state": "closed", "body": "old\n"}])
+    github = FakeGitHub([{
+        "number": 7,
+        "title": report.issue_title("v0.1.7"),
+        "state": "closed",
+        "body": "old\n",
+        "author": dict(BOT),
+    }])
     action, number, github = filed(attempt="2", github=github)
     assert (action, number) == ("commented", 7)
     assert [call[0] for call in github.calls] == ["list_issues", "list_comments", "reopen", "comment"]
@@ -149,7 +162,13 @@ def test_a_closed_issue_is_reopened_instead_of_duplicated():
 
 def test_same_attempt_on_a_closed_issue_is_left_closed():
     body = report.issue_body("v0.1.7", SHA, URL, "1")
-    github = FakeGitHub([{"number": 7, "title": report.issue_title("v0.1.7"), "state": "closed", "body": body}])
+    github = FakeGitHub([{
+        "number": 7,
+        "title": report.issue_title("v0.1.7"),
+        "state": "closed",
+        "body": body,
+        "author": dict(BOT),
+    }])
     action, number, github = filed(github=github)
     assert (action, number) == ("unchanged", 7)
     assert "reopen" not in [call[0] for call in github.calls]
@@ -158,8 +177,8 @@ def test_same_attempt_on_a_closed_issue_is_left_closed():
 
 def test_open_issue_wins_over_an_older_closed_one():
     github = FakeGitHub([
-        {"number": 3, "title": report.issue_title("v0.1.7"), "state": "closed", "body": "old\n"},
-        {"number": 9, "title": "renamed", "state": "open", "body": report.marker("v0.1.7") + "\n"},
+        {"number": 3, "title": report.issue_title("v0.1.7"), "state": "closed", "body": "old\n", "author": dict(BOT)},
+        {"number": 9, "title": "renamed", "state": "open", "body": report.marker("v0.1.7") + "\n", "author": dict(BOT)},
     ])
     action, number, github = filed(attempt="3", github=github)
     assert (action, number) == ("commented", 9)
@@ -179,6 +198,45 @@ def test_pull_request_with_the_same_title_is_ignored():
     assert github.issues[1]["title"] == report.issue_title("v0.1.7")
 
 
+@pytest.mark.parametrize("author", [
+    {"login": "someone", "type": "User"},
+    {"login": "github-actions[bot]", "type": "User"},
+    {"login": "other[bot]", "type": "Bot"},
+    {"login": "", "type": ""},
+])
+def test_untrusted_issue_does_not_suppress_the_report(author):
+    github = FakeGitHub([{
+        "number": 4,
+        "title": report.issue_title("v0.1.7"),
+        "state": "closed",
+        "body": report.issue_body("v0.1.7", SHA, URL, "1"),
+        "author": author,
+    }])
+    action, number, github = filed(github=github)
+    assert (action, number) == ("created", 5)
+    assert github.issues[0]["state"] == "closed"
+    assert "reopen" not in [call[0] for call in github.calls]
+
+
+def test_untrusted_comment_does_not_count_as_already_reported():
+    github = FakeGitHub(
+        [{
+            "number": 7,
+            "title": report.issue_title("v0.1.7"),
+            "state": "open",
+            "body": "old\n",
+            "author": dict(BOT),
+        }],
+        comments={7: [{
+            "body": report.signature(URL, "2"),
+            "author": {"login": "someone", "type": "User"},
+        }]},
+    )
+    action, number, github = filed(attempt="2", github=github)
+    assert (action, number) == ("commented", 7)
+    assert len(github.comments[7]) == 2
+
+
 def test_a_different_release_opens_its_own_issue():
     _, _, github = filed()
     action, number, github = filed(identity="v0.1.8", sha=OTHER, github=github)
@@ -195,6 +253,7 @@ def test_edited_title_still_matches_the_marker():
         "title": "renamed by hand",
         "state": "open",
         "body": report.issue_body("v0.1.7", SHA, URL, "1"),
+        "author": dict(BOT),
     }])
     action, number, _github = filed(attempt="4", github=github)
     assert (action, number) == ("commented", 5)
@@ -215,15 +274,20 @@ def test_rejects_unsafe_link_attempt_or_repository(url, attempt, repo):
 
 def test_issue_pages_drop_pull_requests_and_flatten():
     payload = json_pages([
-        [{"number": 1, "title": "Issue", "state": "open", "body": None},
+        [{"number": 1, "title": "Issue", "state": "open", "body": None,
+          "user": {"login": "github-actions[bot]", "type": "Bot", "id": 41898282}},
          {"number": 2, "title": "PR", "state": "open", "body": "", "pull_request": {}}],
-        [{"number": 3, "title": "Later", "state": "closed", "body": "x"}],
+        [{"number": 3, "title": "Later", "state": "closed", "body": "x",
+          "user": {"login": "someone", "type": "User"}}],
     ])
     assert report.parse_issues(payload) == [
-        {"number": 1, "title": "Issue", "state": "open", "body": ""},
-        {"number": 3, "title": "Later", "state": "closed", "body": "x"},
+        {"number": 1, "title": "Issue", "state": "open", "body": "", "author": dict(BOT)},
+        {"number": 3, "title": "Later", "state": "closed", "body": "x",
+         "author": {"login": "someone", "type": "User"}},
     ]
-    assert report.parse_comments(json_pages([[{"id": 9, "body": "note"}]])) == [{"body": "note"}]
+    assert report.parse_comments(json_pages([[
+        {"id": 9, "body": "note", "user": {"login": "github-actions[bot]", "type": "Bot"}},
+    ]])) == [{"body": "note", "author": dict(BOT)}]
 
 
 def json_pages(pages):
