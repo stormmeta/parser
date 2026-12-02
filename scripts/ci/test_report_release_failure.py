@@ -366,6 +366,17 @@ def test_report_job_permissions_are_only_contents_read_and_issues_write():
     assert WORKFLOW.count("issues: write") == 1
 
 
+def test_issue_write_is_the_approved_policy_exception():
+    policy = (ROOT / "AGENTS.md").read_text()
+    assert "flag anything that grants broader permissions" in policy
+    exception = policy.split("Exception, approved by the owner on 2026-12-01", 1)[1]
+    assert "stormmeta/server#89" in exception
+    assert "`report-failure` job" in exception
+    assert "job-level `contents: read` and `issues: write`, and nothing else" in exception
+    assert "Do not flag that grant." in exception
+    assert "Flag workflow-level `issues: write`" in exception
+
+
 def test_run_scripts_do_not_interpolate_github_expressions():
     for line in WORKFLOW.splitlines():
         stripped = line.strip()
