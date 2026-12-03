@@ -2,7 +2,7 @@
 
 ## Code Review Rules
 
-Storm Meta is a Heroes of the Storm replay stats system: a Windows uploader watches for new replays and uploads them, the server (API + background worker) stores and processes them, the parser decodes replay files, and the website shows the stats. One developer, small user base, single droplet. Favor simple, correct, maintainable code over clever or "enterprise" patterns.
+Storm Meta is a Heroes of the Storm replay stats system: a desktop uploader (Nexus Link, working name; Windows and Mac at launch) watches for new replays and uploads them, the server (API + background worker) stores and processes them, the parser decodes replay files, and the website shows the stats. One developer, small user base, single droplet. Favor simple, correct, maintainable code over clever or "enterprise" patterns.
 
 ### What I care about most (in order)
 1. Data model and data integrity. Are the tables/fields/types the simplest ones that correctly represent replays, matches, players and stats? Flag duplicated or derivable data, fields that can drift out of sync, missing uniqueness or foreign-key constraints, unsafe migrations (data loss, long locks, no backfill, no rollback), and anything that could double-count, drop, or corrupt a replay or its stats. Re-uploading the same replay must be safe (idempotent, deduplicated).
@@ -14,22 +14,26 @@ Storm Meta is a Heroes of the Storm replay stats system: a Windows uploader watc
 ### Storm Meta-specific rules
 - Real player data: flag any NEW real player names, BattleTags, Battle.net/account IDs, toon handles, or personal file paths (like a real replay folder path) added to code, tests, comments, logs, or fixtures. Use made-up placeholders. Exception: the replay test fixtures already committed in stormmeta/parser are approved to be public; don't flag those existing files.
 - Never log or expose secrets, tokens, or raw uploaded replay bytes.
-- The uploader must never steal focus from or minimize Heroes of the Storm. Notifications must be standard Windows notifications or suppressed while the game is running. Flag anything that opens windows, pops up dialogs, or grabs focus during play.
+- The uploader (Nexus Link, working name; Windows and Mac at launch) must never steal focus from or minimize Heroes of the Storm while the game is running. Notifications must be standard OS notifications, or suppressed while the game is running. Flag anything that opens windows, pops up dialogs, or grabs focus during play.
 - The uploader should help users self-diagnose (copy-diagnostics style) rather than requiring command-line troubleshooting.
 - MIN_CLIENT_VERSION (forcing uploader updates) should only be raised for truly breaking changes. Flag bumps that aren't justified.
 - The server pins the parser to an exact commit with archive and wheel hashes. Flag changes that loosen the pin, skip hash checks, or let an untested parser reach production.
-- CI/workflow changes: flag anything that grants broader permissions, exposes secrets to forked PRs, or runs untrusted code on a self-hosted runner. Exception, approved by the owner on 2026-12-01 for stormmeta/server#89: the `report-failure` job in `.github/workflows/propose-server-release.yml` may grant its `GITHUB_TOKEN` job-level `contents: read` and `issues: write`, and nothing else, so a failed release proposal can open or update one issue in this repository. Do not flag that grant. Flag workflow-level `issues: write`, `issues: write` on the `propose` job, and any issue permission on the server proposal App token.
+- CI/workflow changes: flag anything that grants broader permissions, exposes secrets to forked PRs, or runs untrusted code on a self-hosted runner.
+
+### Repo-specific rules
+
+- Exception, approved by the owner on 2026-12-01 for stormmeta/server#89: the `report-failure` job in `.github/workflows/propose-server-release.yml` may grant its `GITHUB_TOKEN` job-level `contents: read` and `issues: write`, and nothing else, so a failed release proposal can open or update one issue in this repository. Do not flag that grant. Flag workflow-level `issues: write`, `issues: write` on the `propose` job, and any issue permission on the server proposal App token.
 
 ### How to report
 - Give every finding an ID (F1, F2, …), a severity (High / Medium / Low), the file and line, what's wrong, why it matters, and a concrete fix.
 - High = breaks correctness, loses or corrupts data, security/privacy issue, or unsafe deploy/migration. Medium = real bug or risk that should be fixed before merge, or significant overcomplication. Low = nice-to-have.
 - Don't comment on formatting, naming or style unless it hides a bug or makes the code genuinely hard to follow.
-- If you find nothing at Medium or above, say so plainly.
+- Report Low findings as well as High and Medium. If you find nothing at Medium or above, say so plainly, and still list any Lows (or say there are none).
 - On re-review of a new commit, say which earlier findings are resolved and which remain.
 
 ## Coding standards
 
-These twelve rules summarize [`standards.md`](https://github.com/stormmeta/architecture/blob/main/standards.md) (private). That file is the source of truth.
+These twelve rules summarize [`standards.md`](https://github.com/stormmeta/architecture/blob/main/standards.md) (private). That file's rules apply to every PR. Also see [`north-star.md`](https://github.com/stormmeta/architecture/blob/main/north-star.md) (private), [`ADR-0001`](https://github.com/stormmeta/architecture/blob/main/adr/0001-rust-stack.md) (private), and [`plan/carry-over.md`](https://github.com/stormmeta/architecture/blob/main/plan/carry-over.md) (private).
 
 1. **No panics in non-test Rust and no `any` in TypeScript.** No `unwrap`, `expect`, `panic!`, `todo!`, indexing or slicing that can panic in non-test Rust (`RS-1`); no `any`, `!` non-null assertion or `as T` on external data in TypeScript (`TS-3`, `TS-4`).
 2. **Parse at the edge, then use types.** Validate untrusted input once at the boundary into a typed value; newtypes for IDs (`X-1`, `RS-3`); no untyped JSON (`serde_json::Value`, `any`, `unknown` without a schema) in a public model (`X-2`).
