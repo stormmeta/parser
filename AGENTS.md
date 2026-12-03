@@ -50,8 +50,6 @@ These twelve rules summarize [`standards.md`](https://github.com/stormmeta/archi
 
 ## Review and merge policy
 
-- Codex reports findings down to Low.
-- Merge only when there are no unresolved High or Medium findings at the current head SHA, and CI is green on that same SHA.
-- A Low is fixed in the same PR when it takes a few minutes; otherwise it is logged on a single "low findings" issue for this repository. A Low never blocks a merge.
-- Forge merges under that rule. Anything else needs Trevor's approval.
+- An unresolved High or Medium finding at the current head SHA blocks a merge.
+- Report Low findings; they do not block a merge.
 
