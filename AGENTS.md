@@ -47,3 +47,11 @@ These twelve rules summarize [`standards.md`](https://github.com/stormmeta/archi
 10. **Dependencies are a cost.** Justify each new crate or package, commit lockfiles, `cargo deny` and the audit stay green (`X-26` to `X-28`).
 11. **Small PRs.** One concern, a description that says why, CI green on the head SHA, suppressions with reasons (`X-29` to `X-32`).
 12. **Do not invent.** No speculative abstraction, no feature beyond the plan step, no placeholder implementations, no made-up API or crate names; check the docs (`X-34`).
+
+## Review and merge policy
+
+- Codex reports findings down to Low.
+- Merge only when there are no unresolved High or Medium findings at the current head SHA, and CI is green on that same SHA.
+- A Low is fixed in the same PR when it takes a few minutes; otherwise it is logged on a single "low findings" issue for this repository. A Low never blocks a merge.
+- Forge merges under that rule. Anything else needs Trevor's approval.
+
