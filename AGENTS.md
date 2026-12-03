@@ -26,3 +26,20 @@ Storm Meta is a Heroes of the Storm replay stats system: a Windows uploader watc
 - Don't comment on formatting, naming or style unless it hides a bug or makes the code genuinely hard to follow.
 - If you find nothing at Medium or above, say so plainly.
 - On re-review of a new commit, say which earlier findings are resolved and which remain.
+
+## Coding standards
+
+These twelve rules summarize [`standards.md`](https://github.com/stormmeta/architecture/blob/main/standards.md) (private). That file is the source of truth.
+
+1. **No panics in non-test Rust and no `any` in TypeScript.** No `unwrap`, `expect`, `panic!`, `todo!`, indexing or slicing that can panic in non-test Rust (`RS-1`); no `any`, `!` non-null assertion or `as T` on external data in TypeScript (`TS-3`, `TS-4`).
+2. **Parse at the edge, then use types.** Validate untrusted input once at the boundary into a typed value; newtypes for IDs (`X-1`, `RS-3`); no untyped JSON (`serde_json::Value`, `any`, `unknown` without a schema) in a public model (`X-2`).
+3. **Typed errors, never swallowed.** `thiserror` enums in library crates; `anyhow` only at binary edges; every error is handled, returned or logged once (`X-5`, `RS-6`, `RS-7`).
+4. **Files at or under about 400 lines; functions under about 80** (`X-8`, `X-9`).
+5. **One source of truth.** Contract, mode, catalog and token types are generated, never hand-copied (`X-12`).
+6. **Tests assert behavior** through the public API, not implementation details; a bug fix ships with a failing-first regression test; fixtures contain no real player data (`X-17` to `X-20`).
+7. **No dead code and no commented-out code.** Comments say why, not what; no TODO without an issue number (`X-13` to `X-15`).
+8. **SQL:** constraints in the database, parameterized queries only, migrations that do not take long locks, least-privilege roles (`SQL-1`, `SQL-3`, `SQL-7`, `SQL-9`).
+9. **Security and privacy:** no secrets or player identifiers in code, tests, logs or errors; toon handles, penalties and silence status never leave the server (`X-22` to `X-24`).
+10. **Dependencies are a cost.** Justify each new crate or package, commit lockfiles, `cargo deny` and the audit stay green (`X-26` to `X-28`).
+11. **Small PRs.** One concern, a description that says why, CI green on the head SHA, suppressions with reasons (`X-29` to `X-32`).
+12. **Do not invent.** No speculative abstraction, no feature beyond the plan step, no placeholder implementations, no made-up API or crate names; check the docs (`X-34`).
