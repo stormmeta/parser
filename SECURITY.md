@@ -4,20 +4,26 @@ This file is policy context for Codex Security reviews of the public `stormmeta/
 
 ## Security Invariants
 
-- Replay files and paths are untrusted input. Parsing is bounded in time, memory, and output size so a crafted file cannot hang or exhaust the caller.
+- Replay files and paths are untrusted input.
 - The parser does not execute replay content, spawn a shell on file data, or write outside a caller-supplied output path.
 - Secrets never appear in this repository, in CI logs, or in parser error text (`X-23`).
 - New real player names, BattleTags, Battle.net or account IDs, toon handles, personal file paths, chat text, or replay bytes are not added to code, tests, comments, logs, or fixtures (`X-22`). Existing committed replay test fixtures in this repository are already approved.
 - Identifiers the decoder may read for a fingerprint or match document are not printed in default logs or CI output.
 
+## Known gaps
+
+- `parse_replay` in `parse.py` and the CLI have no timeout, rlimit, or output cap. Parsing is not bounded in time, memory, or output size. `fingerprint` has no resource bound either.
+
 ## Reportable Findings
 
-Report realistic, reachable violations of these invariants, including: unbounded parse or decode loops; code execution or unexpected filesystem writes from a crafted replay; secrets in the tree or logs; new real player identifiers, chat text, or replay bytes added to this public repository; player identifiers written to default logs or CI output.
+Report realistic, reachable violations of the invariants above, including: code execution or unexpected filesystem writes from a crafted replay; secrets in the tree or logs; new real player identifiers, chat text, or replay bytes added to this public repository; player identifiers written to default logs or CI output.
+
+Do not re-report the known lack of parse resource bounds listed under Known gaps.
 
 ## Severity Context
 
 - **Critical:** remote code execution, or an arbitrary file write, from a crafted replay or archive.
-- **High:** a missing bound that lets a crafted replay hang the process or exhaust memory; secrets committed or printed in CI; new real personal or player data added to this public tree.
+- **High:** secrets committed or printed in CI; new real personal or player data added to this public tree.
 - **Medium:** path traversal or unexpected file writes confined to a caller-supplied directory; player identifiers leaking into default error messages.
 - **Low:** defense-in-depth issues with no realistic reachability from untrusted replay bytes.
 
@@ -30,4 +36,4 @@ Report realistic, reachable violations of these invariants, including: unbounded
 
 ## Reporting a vulnerability
 
-Do not open a public issue or include exploit details or replay bytes in a pull request. Only the latest release and the current `main` branch are supported.
+Do not open a public issue or include exploit details or replay bytes in a pull request. Report privately to the maintainers by contacting the repository owner. There is no published address. Only the latest release and the current `main` branch are supported.

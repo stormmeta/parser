@@ -5,7 +5,7 @@ This describes the security reality of `stormmeta/parser`, a Python library and 
 ## Entry points
 
 - The `stormmeta-parse` CLI and `python -m stormmeta_parser`, which accept one or more replay file paths.
-- The library API (`parse`, `fingerprint`, and related functions) called by a trusted process with a path or file bytes.
+- The library API (`parse_replay`, `fingerprint`, and related functions) called by a trusted process with a path or file bytes.
 - Vendored protocol decoder code used while reading a replay archive.
 
 This repository does not expose an HTTP upload API, website, uploader, or admin routes.

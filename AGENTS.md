@@ -46,7 +46,7 @@ These twelve rules summarize [`standards.md`](https://github.com/stormmeta/archi
 9. **Security and privacy:** no secrets or player identifiers in code, tests, logs or errors; toon handles, penalties and silence status never leave the server (`X-22` to `X-24`).
 10. **Dependencies are a cost.** Justify each new crate or package, commit lockfiles, `cargo deny` and the audit stay green (`X-26` to `X-28`).
 11. **Small PRs.** One concern, a description that says why, CI green on the head SHA, suppressions with reasons (`X-29` to `X-32`).
-12. **Do not invent.** No speculative abstraction, no feature beyond the plan step, no placeholder implementations, no made-up API or crate names; check the docs (`X-34`).
+12. **Do not invent.** No speculative abstraction, no feature beyond the plan step, no placeholder implementations, no made-up API or crate names; check the docs (`X-33`).
 
 ## Review and merge policy
 
